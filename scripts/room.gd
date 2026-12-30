@@ -80,7 +80,8 @@ var window_lift := 0.0
 
 func care_anchor(base: Vector2) -> Vector2:
 	var drop := bed_drop if base == BED_FEET else bowl_drop
-	return base + Vector2.DOWN * (drop - rug_drop) * 160.0 / CANVAS.x
+	var dx := INSET if base == BED_FEET else -INSET
+	return base + Vector2(dx, drop - rug_drop) * 160.0 / CANVAS.x
 
 func layout_depth(free_floor: float) -> void:
 	var old_bed := care_anchor(BED_FEET)
@@ -89,15 +90,13 @@ func layout_depth(free_floor: float) -> void:
 	var pixels := free_floor * CANVAS.y / size.y
 	window_lift = roundf(minf(upper * 0.45, 51))
 	rug_drop = roundf(pixels * 0.09)
-	bed_drop = roundf(pixels * 0.67)
-	# The bowl is painted into the last rows of floorboards. Move these
-	# intact, inserting complete planks at the horizontal seam above them.
-	bowl_drop = floorf(pixels * 0.65 / 53) * 53
-	var remainder := pixels * 0.65 - bowl_drop
-	if remainder >= 36:
-		bowl_drop += 36
-	elif remainder >= 16:
-		bowl_drop += 16
+	bed_drop = maxf(rug_drop, roundf(pixels * 0.67) - 25)
+	# Preserve the approved responsive positions, then move both props
+	# 25 artwork pixels (27 at reference width) toward the rug.
+	var previous := pixels * 0.65
+	var remainder := fmod(previous,53)
+	var offset := 36 if remainder >= 36 else (16 if remainder >= 16 else 0)
+	bowl_drop = maxf(rug_drop, floorf(previous / 53) * 53 + offset - 25)
 
 	# Keep resting and eating poses attached across panel changes. A Buddy
 	# walking back from the foreground retains its progress toward the rug.
@@ -110,27 +109,60 @@ func layout_depth(free_floor: float) -> void:
 		var depth := maxf(care_anchor(BED_FEET).y, care_anchor(BOWL_FEET).y)
 		buddy_pos.y = lerpf(114,depth,inverse_lerp(114,previous_depth,buddy_pos.y))
 
-func floor_light(light: Color) -> Color:
-	# Match the warm wood without repeating the sunny layer's light shafts.
-	return Color(1.16,1.15,0.94) if foreground() == SUNNY else light
+# Each course includes its bottom joint exactly once. Use only the diffuse
+# wood to the left of the bowl. The far rows keep their original perspective.
+const COURSES := [Vector3i(222,16,136), Vector3i(238,20,141), Vector3i(258,17,145)]
+const PHASES := [0, 0, 0, 72, 20, 113, 34, 91, 63, 110, 47, 17]
+const INSET := 9.0
 
-func floorboards(y: float, length: float, light: Color) -> void:
-	# The left 256px contain only floor. Offset successive runs so the
-	# board ends do not form columns.
-	var tint := floor_light(light)
+func draw_floor(light: Color) -> void:
+	var wood := Color(1.16,1.15,0.94) if foreground() == SUNNY else light
+	# Keep only the doorway and cabinet contact shadows from the sunny layer.
+	var back := Rect2(0,144,336,78)
+	draw_texture_rect_region(NEUTRAL,back,back,wood)
+	if foreground() == SUNNY:
+		for strip in [Rect2(0,144,113,10), Rect2(245,144,91,22)]:
+			draw_texture_rect_region(SUNNY,strip,strip,light)
+	var bottom := CANVAS.y + lower * CANVAS.y / size.y
+	var y := 222
 	var row := 0
-	while length > 0:
-		var h := minf(53, length)
+	while y < bottom:
+		var course: Vector3i = COURSES[row % COURSES.size()]
+		var height := minf(course.y,bottom-y)
+		var source: int = PHASES[row % PHASES.size()]
 		var x := 0
-		var source := (row * 83 + 36) % 256
 		while x < 336:
-			var w := mini(256 - source, 336 - x)
-			draw_texture_rect_region(NEUTRAL, Rect2(x,y,w,h), Rect2(source,222,w,h),tint)
-			x += w
-			source = 0
-		y += h
-		length -= h
+			var width := mini(256-source,336-x)
+			draw_texture_rect_region(NEUTRAL,Rect2(x,y,width,height),Rect2(source,course.x,width,height),wood)
+			x += width
+			source = 256-course.z
+		y += course.y
 		row += 1
+
+# One projection for the two panes, above the floor and rug but behind the
+# Buddy. The window's lower edge determines how far the light reaches.
+func draw_sunlight() -> void:
+	var depth := 115.0 + window_lift
+	for pane in [Vector2(146,175),Vector2(180,210)]:
+		for halo in [4.0,0.0]:
+			var a: float = pane.x-halo
+			var b: float = pane.y+halo
+			var far_a := a + (a-205) * depth / 105.0
+			var far_b := b + (b-205) * depth / 105.0
+			var start := Color(1,0.89,0.52,0.16 if halo else 0.52)
+			var fade := Color(start,0)
+			draw_polygon(PackedVector2Array([Vector2(a,145),Vector2(b,145),
+				Vector2(far_b,145+depth),Vector2(far_a,145+depth)]),
+				PackedColorArray([start,start,fade,fade]))
+
+# Native silhouette spans (left, top, width, height) retain the single
+# painted bowl and its cast shadow without copying a rectangle of planks.
+const BOWL_SPANS := [
+	Rect2(283,223,23,2),Rect2(277,225,35,2),Rect2(272,227,44,3),
+	Rect2(270,230,48,2),Rect2(269,232,50,13),Rect2(267,245,55,3),
+	Rect2(265,248,59,5),Rect2(268,253,54,2),Rect2(272,255,46,2),
+	Rect2(278,257,35,2),Rect2(286,259,18,1)
+]
 
 func draw_interior(light: Color) -> void:
 	draw_set_transform(Vector2.ZERO, 0, size / CANVAS)
@@ -144,7 +176,7 @@ func draw_interior(light: Color) -> void:
 				draw_texture_rect_region(foreground(), Rect2(x-4,y-5,9,11),Rect2(x-4,6,9,11),light)
 			y -= 42
 	# Split at the plain wallpaper either side of the fixed window frame.
-	for strip in [Rect2(0,0,113,125), Rect2(243,0,93,125), Rect2(0,125,336,97)]:
+	for strip in [Rect2(0,0,113,125), Rect2(243,0,93,125), Rect2(0,125,336,19)]:
 		draw_texture_rect_region(foreground(),strip,strip,light)
 	var frame := Rect2(113,0,130,122)
 	draw_texture(WINDOWS[environment()],Vector2(146,36-window_lift))
@@ -153,17 +185,13 @@ func draw_interior(light: Color) -> void:
 		var trim := Rect2(114,20,128,95)
 		draw_texture_rect_region(SUNNY,Rect2(trim.position-Vector2(0,window_lift),trim.size),trim,light)
 	draw_texture_rect_region(foreground(),Rect2(113,122-window_lift,130,3+window_lift),Rect2(113,122,130,1),light)
-	floorboards(222,bowl_drop,light)
-	var bowl_strip := Rect2(0,222,336,58)
-	if bowl_drop > 0:
-		# Keep the bowl and its shadow in their original palette.
-		draw_texture_rect_region(NEUTRAL,Rect2(0,222+bowl_drop,260,58),Rect2(0,222,260,58),floor_light(light))
-		draw_texture_rect_region(foreground(),Rect2(260,222+bowl_drop,76,58),Rect2(260,222,76,58),light)
-	else:
-		draw_texture_rect_region(foreground(),bowl_strip,bowl_strip,light)
-	floorboards(280+bowl_drop,lower * CANVAS.y / size.y - bowl_drop,light)
+	draw_floor(light)
 	draw_texture(rug, Vector2(69,158+rug_drop), light)
-	draw_texture(bed, Vector2(4,205+bed_drop), light)
+	if foreground() == SUNNY:
+		draw_sunlight()
+	draw_texture(bed, Vector2(4+INSET,205+bed_drop), light)
+	for span in BOWL_SPANS:
+		draw_texture_rect_region(foreground(),Rect2(span.position+Vector2(-INSET,bowl_drop),span.size),span,light)
 	if door.visible:
 		var cue := Color("#fff4bc")
 		cue.a = 1.0 if door.is_hovered() or door.button_pressed else 0.62
