@@ -1,6 +1,9 @@
-v0.6.3 scrolling and larger apples
-CORE SUITE
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+MYFT-Tamago v0.6.4 | Linux headless | Godot 4.7.2 stable
+Import and 60-frame startup passed. Android hardware not tested.
+181/181 checks passed
+
+prototype
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 PASS: initial day and bond
 PASS: all chores grant one heart
@@ -134,8 +137,9 @@ PASS: collision ends hop round
 PASS: button actions persist immediately
 PASS: all UI elements fit base viewport
 RESULT: 131/131 passed
-RELEASE UI SUITE
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+release_ui
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 PASS: release UI omits developer clock buttons
 PASS: release mode restores real local clock
@@ -144,5 +148,52 @@ PASS: release footer displays saved personal bests
 PASS: release mode restores existing mute setting
 PASS: release controls fit portrait viewport
 RESULT: 6/6 passed
-PASS: mirror seam and wrap edges pixel-identical; composited previews checked. Live Godot motion still requires player visual approval.
-Android export not repeated.
+
+regression
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: H1 protected startup, autosave, suspend and action 0
+PASS: H1 protected startup, autosave, suspend and action 1
+PASS: H1 protected startup, autosave, suspend and action 2
+PASS: H1 older backup cannot replace future primary
+PASS: H1 recover valid backup
+PASS: H1 preserve original bytes before recovery
+PASS: H1 damaged lone temporary file protected
+PASS: primary still precedes complete temp
+PASS: valid temporary still promoted over corrupt primary
+PASS: H2 failed backup leaves primary intact and no failed candidate
+PASS: M1 v0.5 schema 5 without sound preference
+PASS: M1 reject absent daily reward flag
+PASS: M1 reject repeat reward opportunity
+PASS: M1 mature legacy migration and resave
+PASS: M1 reject missing history
+PASS: M1 reject unfrozen late score
+PASS: M1 reject noncanonical days
+PASS: M1 reject fractional variant
+PASS: M1 journal totals must match breakdown
+PASS: M1 eggs cannot have age
+PASS: M2 display corrects immediately without duplicate credit
+PASS: M2 monotonic play during rollback
+PASS: M2 restart and catch-up cannot replay credited time
+PASS: M2 only new offline time counts
+PASS: M2 forward correction while active cannot age Buddy by days
+PASS: H2 failed hatch rolls back
+PASS: H2 failed toggle rolls back
+PASS: H2 failed care rolls back
+PASS: H2 failed test advance rolls back
+PASS: M5 second finger cannot steal or release control
+PASS: M5 original drag remains active
+PASS: M5 cancellation releases owner
+PASS: M5 emulated mouse cannot start duplicate drag
+PASS: M5 suspend clears pointer
+PASS: M4 refresh portrait without restarting game
+PASS: H2 failed score and chore stay uncommitted
+PASS: H2 retry saves score before success
+PASS: H2 failed rename retains draft
+PASS: M4 live eligibility preserves edit and focus
+PASS: M3 changed score requires another confirmation
+PASS: H2 failed retirement stays on preview
+PASS: H2 disk retains Buddy
+PASS: M3 renewed confirmation archives revised score once
+PASS: 14 wide glyphs fit journal row
+RESULT: 44/44 passed

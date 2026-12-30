@@ -40,6 +40,7 @@ var save_label: Label
 var tick := 0.0
 var save_tick := 0.0
 var suspended := false
+var last_tick_usec := -1
 var clock_label: Label
 
 func style(fill: Color, border: Color, radius: int = 8, border_width: int = 1) -> StyleBoxFlat:
@@ -215,12 +216,21 @@ func refresh() -> void:
 	room.bond_hearts = hearts
 	room.cleanliness = state.needs["clean"]
 	room.set_night(state.is_sleeping())
+	if is_instance_valid(active_journal):
+		active_journal.refresh_day()
+	if is_instance_valid(active_play):
+		active_play.refresh_stage()
 
-func do_care(key: String) -> void:
+func do_care(key: String, game: String = "", score: int = 0) -> bool:
 	if state.life.is_egg():
-		return
+		return false
 	sync_device_clock()
+	var before: Dictionary = state.to_dict()
+	if not game.is_empty():
+		state.record_best(game, score)
 	var earned: bool = state.care(key)
+	if not commit_action(before):
+		return false
 	room.react(key)
 	if earned:
 		play_sound("bond")
@@ -233,15 +243,15 @@ func do_care(key: String) -> void:
 		responses = {"food":"Dino is VERY excited about food.", "play":"Dino hops and nearly tumbles!", "rest":"Big yawn, little nap.", "clean":"Dino happily stomps around."}
 	message_label.text = "Daily care complete! Bond improved." if earned else responses[key]
 	refresh()
-	save_game()
+	return true
 
 func hatch_buddy(chosen: String = "", chosen_variant: int = -1) -> void:
 	sync_device_clock()
-	if state.hatch(chosen,chosen_variant):
+	var before: Dictionary = state.to_dict()
+	if state.hatch(chosen,chosen_variant) and commit_action(before):
 		play_sound("hatch")
 		message_label.text = "%s %s hatched!" % [state.life.palette_name(),state.life.species]
 		refresh()
-		save_game()
 
 func open_journal() -> void:
 	if is_instance_valid(active_journal) or is_instance_valid(active_play):
@@ -283,13 +293,8 @@ func open_play() -> void:
 	active_play = PlayScreen.new()
 	active_play.host = self
 	active_play.bests = state.bests.duplicate()
-	active_play.round_finished.connect(on_round_finished)
 	active_play.exited.connect(close_play)
 	add_child(active_play)
-
-func on_round_finished(game: String, score: int) -> void:
-	state.record_best(game, score)
-	do_care("play")
 
 func close_play() -> void:
 	if is_instance_valid(active_play):
@@ -300,7 +305,10 @@ func close_play() -> void:
 	refresh()
 
 func sync_device_clock() -> void:
-	state.sync_clock(Time.get_unix_time_from_system(), int(Time.get_time_zone_from_system().get("bias", 0)))
+	var ticks := Time.get_ticks_usec()
+	var active := (ticks - last_tick_usec) / 1000000.0 if last_tick_usec >= 0 else -1.0
+	last_tick_usec = ticks
+	state.sync_clock(Time.get_unix_time_from_system(), int(Time.get_time_zone_from_system().get("bias", 0)), active)
 
 func advance_test() -> void:
 	advance_debug(State.DAY, "Test clock advanced one day.")
@@ -312,26 +320,43 @@ func advance_debug(seconds: float, message: String) -> void:
 	if not developer_clock:
 		return
 	sync_device_clock()
+	var before: Dictionary = state.to_dict()
 	state.advance_test(seconds)
+	if not commit_action(before):
+		return
 	message_label.text = message
 	refresh()
-	save_game()
 
 func play_sound(effect: String) -> void:
 	if not suspended and sfx != null:
 		sfx.play_effect(effect)
 
 func toggle_sound() -> void:
+	var before: Dictionary = state.to_dict()
 	state.sound_enabled = not state.sound_enabled
+	if not commit_action(before):
+		return
 	sfx.set_enabled(state.sound_enabled)
 	if state.sound_enabled:
 		play_sound("toggle")
 	refresh()
-	save_game()
 
-func save_game() -> void:
+# All action feedback follows the synchronous write. Restore the same model
+# object on failure so open overlays keep their references and drafts.
+func commit_action(before: Dictionary) -> bool:
+	if save_game():
+		return true
+	state.restore(before)
+	message_label.text = save_label.text
+	refresh()
+	return false
+
+func save_game() -> bool:
 	var ok := Storage.save_state(state)
-	save_label.text = "Saved locally" if ok else "Save failed"
+	save_label.text = "Saved locally" if ok else "Save failed. Retry."
+	if state.write_blocked:
+		save_label.text = "Save protected. Check files before retrying."
+	return ok
 
 func _notification(what: int) -> void:
 	if state == null:
@@ -345,6 +370,8 @@ func _notification(what: int) -> void:
 		sync_device_clock()
 		save_game()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if suspended:
+			last_tick_usec = -1
 		sync_device_clock()
 		suspended = false
 		if is_instance_valid(active_play):
