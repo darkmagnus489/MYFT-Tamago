@@ -24,6 +24,14 @@ func run() -> void:
 		for variant in 3:
 			room.set_buddy("Bumble", stage, variant)
 			var valid := true
+			var grounded := true
+			for key in ["idle", "blink", "eat", "eat_bite", "eat_chew", "sleep", "run_contact"]:
+				var scaled: Image = room.bumble_display[key].get_image().duplicate()
+				var mirror: Image = room.bumble_display[key + "_left"].get_image()
+				grounded = grounded and scaled.get_size() == Vector2i(96,96) and scaled.get_used_rect().end.y == 93
+				scaled.flip_x()
+				grounded = grounded and mirror.get_data() == scaled.get_data()
+			check(grounded, "%s %d scaled pairs share a floor" % [stage, variant])
 			for pose in Art.BUMBLE_POSES:
 				var right: Image = room.frames[pose].get_image()
 				var left: Image = room.mirrored_frames[pose].get_image()
@@ -34,6 +42,8 @@ func run() -> void:
 				right.flip_x()
 				valid = valid and right.get_data() == left.get_data()
 			check(valid and Art.BUMBLE_POSES.size() == 16, "%s %d all 16 frame pairs and field margins" % [stage, variant])
+	var rect: Rect2 = room.buddy_draw_rect(Vector2(82.5, 98), 0, 2)
+	check(rect.position + Vector2(48,93) == Vector2(165,196), "one-pixel room motion preserves feet")
 	check(room.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest room")
 	check([Art.eat_pose(0.0), Art.eat_pose(0.2), Art.eat_pose(0.4), Art.eat_pose(0.6), Art.eat_pose(0.75)] == ["eat","eat_bite","eat_chew","eat_bite","eat"], "chewing loop")
 	check([Art.run_pose(0.05), Art.run_pose(0.15), Art.run_pose(0.25), Art.run_pose(0.35)] == Art.RUN, "run cycle")
@@ -43,6 +53,9 @@ func run() -> void:
 	check(game.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest play field")
 	game.start_round("snack")
 	check(game.field_pose() == "catch_ready", "ready on entry")
+	game.model.aim(159)
+	game._process(0.01)
+	check(not game.facing_left and game.model.player_x == 159, "one pixel drag moves without facing jitter")
 	game.model.objects.append({"x":160.0,"y":250.0,"kind":0})
 	game._process(0.02)
 	check(game.model.score == 1 and game.field_pose() == "catch_success", "successful catch")
@@ -66,6 +79,9 @@ func run() -> void:
 	check(game.field_pose() == "run_contact", "landing")
 	game._process(0.15)
 	check(game.field_pose() == Art.run_pose(game.model.elapsed), "resume run")
+	game.landed_at = game.model.elapsed - 0.34
+	game.model.elapsed = game.landed_at + 0.10
+	check(game.field_pose() == "run_stride", "contact gives way to stride after 100ms")
 	app.free()
 	for suffix in [".json",".backup.json"]:
 		DirAccess.remove_absolute(Store.path_prefix + suffix)

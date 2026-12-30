@@ -4,7 +4,7 @@ This branch previews Bumble Family Sprite Pack v2 on the stable v0.6.4 game. Rel
 
 The 288 supplied frames live in `assets/buddies/`. The source sheets, atlases, original documentation, previews, tools and unused matching candidates are under `art/bumble-v2/`. Godot ignores that directory. To rebuild in a scratch copy of that folder, run `bash tools/build.sh` with ImageMagick 7, Bash and Node installed. Review generated sprites against the supplied atlases before copying the Bumble PNGs into the runtime folder. The older Python placeholder generators predate this pack and must not overwrite the new frames.
 
-Room sprites use the native 64px canvas at the 360×640 viewport. Eating, blinking and running use the suggested timing. Buddy Hop uses a ready pose at the start, follows actual airtime and holds landing for 100 ms. Snack Catch uses 300 ms success and 240 ms miss reactions. Both games use a 48px canvas with nearest filtering and unchanged collision geometry.
+At 360×640, Bumble uses a 96px room canvas with a (48, 93) foot anchor. Nearest-neighbor scaling is cached at stage changes so movement uses whole display pixels. The 1.5× scale preserves the requested proportions between stages. Eating, blinking and running use the suggested timing. Buddy Hop uses a ready pose at the start, follows actual airtime and holds landing for 100 ms. Snack Catch uses 300 ms success and 240 ms miss reactions. Both games use a 48px canvas with nearest filtering and unchanged collision geometry.
 
 Run the three baseline suites below plus `godot --headless -s res://tests/test_bumble.gd` after import. The core dimension assertion now checks each species at its native resolution. The test results file below belongs to the stable baseline.
 

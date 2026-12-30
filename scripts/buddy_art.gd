@@ -10,8 +10,18 @@ const RUN := ["run_contact", "run_stride", "run", "run_stride"]
 const BUMBLE_POSES := POSES + ["hop", "catch_ready", "catch_success", "catch_miss",
 	"run", "run_contact", "run_stride", "eat_bite", "eat_chew"]
 
+# Resample once at stage changes. Drawing 1:1 avoids shifting nearest
+# samples when fractional texture coordinates fall on a texel boundary.
+static func cache_pair(cache: Dictionary, pose: String, texture: Texture2D, pixels: int) -> void:
+	var image: Image = texture.get_image().duplicate()
+	image.resize(pixels, pixels, Image.INTERPOLATE_NEAREST)
+	cache[pose] = ImageTexture.create_from_image(image)
+	image = image.duplicate()
+	image.flip_x()
+	cache[pose + "_left"] = ImageTexture.create_from_image(image)
+
 static func run_pose(seconds: float) -> String:
-	return RUN[int(seconds * 10.0) % RUN.size()]
+	return RUN[int(seconds * 10.0 + 0.000001) % RUN.size()]
 
 static func eat_pose(seconds: float) -> String:
 	var phase := fposmod(seconds, 0.74)

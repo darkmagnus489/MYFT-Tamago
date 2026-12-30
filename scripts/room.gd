@@ -15,6 +15,7 @@ var species := ""
 var growth := "Egg"
 var variant := -1
 var frames: Dictionary = {}
+var bumble_display := {}
 var mirrored_frames: Dictionary = {}
 var flipped := false
 var rng := RandomNumberGenerator.new()
@@ -30,12 +31,15 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 	var changed_species := species != new_species or variant != new_variant
 	species = new_species
 	growth = new_growth
+	bumble_display.clear()
 	variant = new_variant
 	if not species.is_empty():
 		for key in (Art.BUMBLE_POSES if species == "Bumble" else Art.POSES):
 			var tex: Texture2D = Art.sprite(species,variant,growth,key)
 			frames[key] = tex
 			mirrored_frames[key] = Art.sprite(species,variant,growth,key,true)
+			if species == "Bumble" and key not in ["catch_ready", "catch_success", "catch_miss", "hop"]:
+				Art.cache_pair(bumble_display, key, tex, 96)
 	if changed_species:
 		anim_left = 0
 		buddy_pos = Vector2(82,98)
@@ -91,7 +95,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func buddy_draw_rect(pos: Vector2, jump: float, scale_factor: float) -> Rect2:
-	# Bumble uses the same footprint at 1x with a (32,62) source anchor.
+	if species == "Bumble":
+		# Scale the source foot anchor (32,62) together with its 64px canvas.
+		var feet := ((pos - Vector2(0, jump)) * scale_factor).round()
+		return Rect2(feet - Vector2(48, 93), Vector2(96, 96))
 	return Rect2((pos + Vector2(-16, -31 - roundf(jump))) * scale_factor, Vector2(32,32) * scale_factor)
 
 func _draw() -> void:
@@ -110,9 +117,15 @@ func _draw() -> void:
 	var frame := "idle"
 	var jump := 0.0
 	var bumble := species == "Bumble"
+	if bumble:
+		# Snap once in display pixels so the shadow follows one-pixel steps.
+		pos = (buddy_pos * scale_factor).round() / scale_factor
 	if anim_left > 0:
 		frame = Art.eat_pose(2.5 - anim_left) if bumble and anim == "eat" else anim
-		if anim == "happy":
+		if bumble and anim == "happy":
+			# Start and finish grounded, independent of the idle clock.
+			jump = absf(sin((2.5 - anim_left) * TAU * 2.0)) * 5.0
+		elif anim == "happy":
 			jump = absf(sin(clock * (15.0 if species == "Dino" else 12.0))) * (7.0 if species == "Dino" else 5.0)
 	elif night:
 		frame = "sleep"
@@ -134,9 +147,14 @@ func _draw() -> void:
 	# Shadow and sprite share one center anchor; mirrored frames use the same
 	# positive rectangle rather than negative-width drawing offsets.
 	var shadow_width := 19 if growth == "Small" else (24 if growth == "Medium" else 29)
+	if bumble:
+		shadow_width += 6
 	draw_rect(Rect2((pos + Vector2(-shadow_width / 2.0, -1)) * scale_factor, Vector2(shadow_width, 3) * scale_factor), Color("#55494a66"))
 	draw_rect(Rect2((pos + Vector2(-shadow_width / 2.0 + 3, 2)) * scale_factor, Vector2(shadow_width - 6, 1) * scale_factor), Color("#55494a66"))
-	draw_texture_rect(mirrored_frames[frame] if flipped else frames[frame], buddy_draw_rect(pos,jump,scale_factor), false)
+	var texture: Texture2D = mirrored_frames[frame] if flipped else frames[frame]
+	if bumble:
+		texture = bumble_display[frame + ("_left" if flipped else "")]
+	draw_texture_rect(texture, buddy_draw_rect(pos,jump,scale_factor), false)
 	if night:
 		# Dim the entire room, then replace the window panes with night sky.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.15, 0.32, 0.36))
@@ -146,7 +164,8 @@ func _draw() -> void:
 			draw_rect(Rect2(star * scale_factor, Vector2.ONE * scale_factor), Color("#f2e9c5"))
 		draw_rect(Rect2(Vector2(72,14)*scale_factor, Vector2(4,4)*scale_factor), Color("#e8d8a9"))
 		if anim_left <= 0:
-			var z := Vector2(39,52 - floorf(fmod(clock, 2.0) * 3.0))
+			var z := Vector2(39, 45 if bumble else 52)
+			z.y -= floorf(fmod(clock, 2.0) * 3.0)
 			for i in range(2):
 				var q := z + Vector2(i*5,-i*5)
 				draw_rect(Rect2(q*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))

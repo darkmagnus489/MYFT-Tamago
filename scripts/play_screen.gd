@@ -49,10 +49,9 @@ func refresh_stage() -> void:
 			return
 		shown_stage = stage
 		if sp == "Bumble":
-			for pose in Art.BUMBLE_POSES:
-				for left in [false, true]:
-					var key: String = pose + ("_left" if left else "")
-					bumble_frames[key] = Art.sprite(sp, host.state.life.variant, stage, pose, left)
+			for pose in ["run_contact", "run_stride", "run", "hop", "catch_ready", "catch_success", "catch_miss"]:
+				var source := Art.sprite(sp, host.state.life.variant, stage, pose)
+				Art.cache_pair(bumble_frames, pose, source, 48)
 		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
 		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")
 		buddy_name = host.state.life.display_name()
@@ -175,7 +174,7 @@ func _process(delta: float) -> void:
 			if was_airborne and model.jump_y == 0.0:
 				landed_at = model.elapsed
 		else:
-			if absf(model.player_x - last_x) >= 1.0:
+			if absf(model.player_x - last_x) >= 3.0:
 				facing_left = model.player_x < last_x
 				last_x = model.player_x
 			if model.score > previous_score:
@@ -277,8 +276,10 @@ func field_pose() -> String:
 		return catch_pose if model.elapsed < reaction_until else "catch_ready"
 	if model.jump_y < 0 or model.velocity < 0:
 		return "hop"
-	if model.elapsed - landed_at < 0.10:
-		return "run_contact"
+	# Restart the stride on contact, avoiding a second contact frame
+	# when the independent round clock also enters its contact phase.
+	if landed_at >= 0:
+		return Art.run_pose(model.elapsed - landed_at)
 	if model.elapsed < 0.10:
 		return "catch_ready"
 	return Art.run_pose(model.elapsed)
@@ -331,6 +332,11 @@ func _draw() -> void:
 	if bumble_frames.is_empty():
 		draw_texture_rect(buddy_texture, Rect2(p - Vector2(21, 44), Vector2(42, 45)), false)
 	else:
-		var key := field_pose() + ("_left" if facing_left else "")
+		var pose := field_pose()
+		var key := pose + ("_left" if facing_left else "")
+		# Hop art already lifts the feet seven source pixels. Let physics
+		# supply that lift instead of adding a five-pixel pop at takeoff.
+		if pose == "hop":
+			p.y += 5.0
 		# A 48px canvas keeps visible art inside the 20px edge margin.
 		draw_texture_rect(bumble_frames[key], Rect2(p.round() - Vector2(24, 47), Vector2(48, 48)), false)
