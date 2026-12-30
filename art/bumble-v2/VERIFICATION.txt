@@ -1,0 +1,2 @@
+Verified 288 transparent 64×64 frames, 18 exact 256×256 atlases, variant alpha masks and horizontal mirrors, 12 matching-game candidate tiles.
+Verified 72 original adult base sprites are pixel-identical to v1.

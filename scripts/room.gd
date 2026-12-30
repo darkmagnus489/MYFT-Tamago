@@ -32,7 +32,7 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 	growth = new_growth
 	variant = new_variant
 	if not species.is_empty():
-		for key in Art.POSES:
+		for key in (Art.BUMBLE_POSES if species == "Bumble" else Art.POSES):
 			var tex: Texture2D = Art.sprite(species,variant,growth,key)
 			frames[key] = tex
 			mirrored_frames[key] = Art.sprite(species,variant,growth,key,true)
@@ -91,6 +91,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func buddy_draw_rect(pos: Vector2, jump: float, scale_factor: float) -> Rect2:
+	# Bumble uses the same footprint at 1x with a (32,62) source anchor.
 	return Rect2((pos + Vector2(-16, -31 - roundf(jump))) * scale_factor, Vector2(32,32) * scale_factor)
 
 func _draw() -> void:
@@ -108,8 +109,9 @@ func _draw() -> void:
 	var pos := buddy_pos.round()
 	var frame := "idle"
 	var jump := 0.0
+	var bumble := species == "Bumble"
 	if anim_left > 0:
-		frame = anim
+		frame = Art.eat_pose(2.5 - anim_left) if bumble and anim == "eat" else anim
 		if anim == "happy":
 			jump = absf(sin(clock * (15.0 if species == "Dino" else 12.0))) * (7.0 if species == "Dino" else 5.0)
 	elif night:
@@ -121,9 +123,13 @@ func _draw() -> void:
 			frame = "side"
 		elif bond_hearts == 2 and fmod(clock, 4.0) < 1.5:
 			frame = "side"
-		elif fmod(clock, 3.8) < 0.15:
+		elif bumble and buddy_pos.distance_to(target) > 1.0:
+			frame = Art.run_pose(clock)
+		elif bumble and absf(fmod(clock, 4.92) - 2.46) < 0.06:
 			frame = "blink"
-		if buddy_pos.distance_to(target) > 1.0 and bond_hearts > 1:
+		elif not bumble and fmod(clock, 3.8) < 0.15:
+			frame = "blink"
+		if not bumble and buddy_pos.distance_to(target) > 1.0 and bond_hearts > 1:
 			jump = absf(sin(clock * 10.0)) * 2.0
 	# Shadow and sprite share one center anchor; mirrored frames use the same
 	# positive rectangle rather than negative-width drawing offsets.

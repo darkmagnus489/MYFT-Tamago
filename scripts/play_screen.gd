@@ -4,8 +4,6 @@ var shown_stage := ""
 signal exited
 const Model = preload("res://scripts/play_state.gd")
 const Art = preload("res://scripts/buddy_art.gd")
-const BUDDY = preload("res://assets/bumble_idle.png")
-const HAPPY = preload("res://assets/bumble_happy.png")
 const APPLES = [
 	preload("res://assets/apple_red.png"),
 	preload("res://assets/apple_gold.png"),
@@ -22,8 +20,8 @@ const INK := Color("#344c50")
 const FIELD := Rect2(20, 122, 320, 320)
 var model = Model.new()
 var host
-var buddy_texture: Texture2D = BUDDY
-var happy_texture: Texture2D = HAPPY
+var buddy_texture: Texture2D
+var happy_texture: Texture2D
 var buddy_name := "Bumble"
 var screen := "menu"
 var bests := {"snack": 0, "hop": 0}
@@ -36,6 +34,13 @@ var drag_active := false
 var touch_id := -1
 var suspended := false
 
+var bumble_frames := {}
+var catch_pose := "catch_ready"
+var reaction_until := 0.0
+var landed_at := -1.0
+var facing_left := false
+var last_x := 160.0
+
 func refresh_stage() -> void:
 	var sp: String = host.state.life.species
 	if not sp.is_empty():
@@ -43,6 +48,11 @@ func refresh_stage() -> void:
 		if stage == shown_stage:
 			return
 		shown_stage = stage
+		if sp == "Bumble":
+			for pose in Art.BUMBLE_POSES:
+				for left in [false, true]:
+					var key: String = pose + ("_left" if left else "")
+					bumble_frames[key] = Art.sprite(sp, host.state.life.variant, stage, pose, left)
 		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
 		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")
 		buddy_name = host.state.life.display_name()
@@ -94,6 +104,10 @@ func show_menu() -> void:
 func start_round(game: String) -> void:
 	wipe()
 	model.start(game)
+	last_x = model.player_x
+	facing_left = false
+	landed_at = -1.0
+	reaction_until = 0.0
 	screen = "playing"
 	title("Snack Catch" if game == "snack" else "Buddy Hop", Vector2(20, 12), Vector2(320, 40), 25)
 	score_label = title("Score: 0", Vector2(20, 60), Vector2(145, 40), 19)
@@ -148,7 +162,30 @@ func _process(delta: float) -> void:
 	if suspended or screen != "playing":
 		return
 	var previous_score: int = model.score
+	var was_airborne: bool = model.jump_y < 0.0
+	var falling: Array = []
+	if not bumble_frames.is_empty() and model.mode == "snack":
+		# Keep references to detect crossing the catch line, even on slow frames.
+		for snack in model.objects:
+			if snack.y <= Model.FLOOR:
+				falling.append(snack)
 	model.step(delta)
+	if not bumble_frames.is_empty():
+		if model.mode == "hop":
+			if was_airborne and model.jump_y == 0.0:
+				landed_at = model.elapsed
+		else:
+			if absf(model.player_x - last_x) >= 1.0:
+				facing_left = model.player_x < last_x
+				last_x = model.player_x
+			if model.score > previous_score:
+				catch_pose = "catch_success"
+				reaction_until = model.elapsed + 0.30
+			else:
+				for snack in falling:
+					if snack.y > Model.FLOOR:
+						catch_pose = "catch_miss"
+						reaction_until = model.elapsed + 0.24
 	if model.score > previous_score:
 		host.play_sound("catch" if model.mode == "snack" else "point")
 	score_label.text = "Score: %d" % model.score
@@ -235,14 +272,35 @@ func draw_apple(texture: Texture2D, center: Vector2) -> void:
 	if visible.has_area():
 		draw_texture_rect_region(texture, visible, Rect2((visible.position - full.position) / 2.0, visible.size / 2.0))
 
+func field_pose() -> String:
+	if model.mode == "snack":
+		return catch_pose if model.elapsed < reaction_until else "catch_ready"
+	if model.jump_y < 0 or model.velocity < 0:
+		return "hop"
+	if model.elapsed - landed_at < 0.10:
+		return "run_contact"
+	if model.elapsed < 0.10:
+		return "catch_ready"
+	return Art.run_pose(model.elapsed)
+
+func portrait(texture: Texture2D, box: Rect2) -> void:
+	if not bumble_frames.is_empty():
+		var fit := box.size / texture.get_size()
+		var extent := (texture.get_size() * minf(fit.x, fit.y)).round()
+		box = Rect2((box.get_center() - extent * 0.5).round(), extent)
+	draw_texture_rect(texture, box, false)
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Vector2(360, 640)), DARK)
 	if screen == "menu":
-		draw_texture_rect(happy_texture, Rect2(145, 99, 70, 76), false)
-		draw_texture_rect(buddy_texture, Rect2(145, 299, 70, 71), false)
+		portrait(happy_texture, Rect2(145, 99, 70, 76))
+		portrait(buddy_texture, Rect2(145, 299, 70, 71))
 		return
 	if screen in ["result", "retry"]:
-		draw_texture_rect(happy_texture, Rect2(116, 91, 128, 139), false)
+		if screen == "retry" and not bumble_frames.is_empty():
+			portrait(happy_texture, Rect2(126, 46, 108, 112))
+			return
+		portrait(happy_texture, Rect2(116, 91, 128, 139))
 		return
 	draw_rect(FIELD.grow(3), Color("#a6b99a"))
 	var landscape_rect := Rect2(FIELD.position, Vector2(320, 285))
@@ -270,4 +328,9 @@ func _draw() -> void:
 				draw_texture_rect_region(BUSH, Rect2(origin + Vector2(x, Model.FLOOR - obj.height), Vector2(w, obj.height)), src)
 	var p := origin + Vector2(model.player_x, Model.FLOOR + model.jump_y)
 	draw_rect(Rect2(origin + Vector2(model.player_x-17, Model.FLOOR-2), Vector2(34, 3)), Color("#8a7867"))
-	draw_texture_rect(buddy_texture, Rect2(p - Vector2(21, 44), Vector2(42, 45)), false)
+	if bumble_frames.is_empty():
+		draw_texture_rect(buddy_texture, Rect2(p - Vector2(21, 44), Vector2(42, 45)), false)
+	else:
+		var key := field_pose() + ("_left" if facing_left else "")
+		# A 48px canvas keeps visible art inside the 20px edge margin.
+		draw_texture_rect(bumble_frames[key], Rect2(p.round() - Vector2(24, 47), Vector2(48, 48)), false)

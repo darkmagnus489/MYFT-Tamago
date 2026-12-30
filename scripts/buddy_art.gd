@@ -6,6 +6,21 @@ const PALETTES := {
 }
 const POSES := ["idle", "blink", "happy", "side", "back", "eat", "sleep"]
 
+const RUN := ["run_contact", "run_stride", "run", "run_stride"]
+const BUMBLE_POSES := POSES + ["hop", "catch_ready", "catch_success", "catch_miss",
+	"run", "run_contact", "run_stride", "eat_bite", "eat_chew"]
+
+static func run_pose(seconds: float) -> String:
+	return RUN[int(seconds * 10.0) % RUN.size()]
+
+static func eat_pose(seconds: float) -> String:
+	var phase := fposmod(seconds, 0.74)
+	if phase < 0.18:
+		return "eat"
+	if phase >= 0.36 and phase < 0.56:
+		return "eat_chew"
+	return "eat_bite"
+
 static func palette_name(species: String, variant: int) -> String:
 	if not PALETTES.has(species):
 		return ""

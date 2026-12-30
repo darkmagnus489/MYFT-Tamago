@@ -1,0 +1,123 @@
+{
+  "status": "candidate art only",
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "atlas": {
+    "width": 256,
+    "height": 192,
+    "columns": 4,
+    "rows": 3
+  },
+  "cards": [
+    {
+      "id": "golden_carrot",
+      "source": "bumble_0_adult_eat.png",
+      "file": "golden_carrot.png",
+      "cell": {
+        "column": 0,
+        "row": 0
+      }
+    },
+    {
+      "id": "white_sleep",
+      "source": "bumble_1_adult_sleep.png",
+      "file": "white_sleep.png",
+      "cell": {
+        "column": 1,
+        "row": 0
+      }
+    },
+    {
+      "id": "brown_cookie",
+      "source": "bumble_2_adult_catch_success.png",
+      "file": "brown_cookie.png",
+      "cell": {
+        "column": 2,
+        "row": 0
+      }
+    },
+    {
+      "id": "golden_hop",
+      "source": "bumble_0_medium_hop.png",
+      "file": "golden_hop.png",
+      "cell": {
+        "column": 3,
+        "row": 0
+      }
+    },
+    {
+      "id": "brown_back",
+      "source": "bumble_2_adult_back.png",
+      "file": "brown_back.png",
+      "cell": {
+        "column": 0,
+        "row": 1
+      }
+    },
+    {
+      "id": "white_run",
+      "source": "bumble_1_adult_run_stride.png",
+      "file": "white_run.png",
+      "cell": {
+        "column": 1,
+        "row": 1
+      }
+    },
+    {
+      "id": "golden_happy",
+      "source": "bumble_0_adult_happy.png",
+      "file": "golden_happy.png",
+      "cell": {
+        "column": 2,
+        "row": 1
+      }
+    },
+    {
+      "id": "brown_baby",
+      "source": "bumble_2_small_idle.png",
+      "file": "brown_baby.png",
+      "cell": {
+        "column": 3,
+        "row": 1
+      }
+    },
+    {
+      "id": "white_sad",
+      "source": "bumble_1_adult_catch_miss.png",
+      "file": "white_sad.png",
+      "cell": {
+        "column": 0,
+        "row": 2
+      }
+    },
+    {
+      "id": "golden_sleep",
+      "source": "bumble_0_adult_sleep.png",
+      "file": "golden_sleep.png",
+      "cell": {
+        "column": 1,
+        "row": 2
+      }
+    },
+    {
+      "id": "brown_carrot",
+      "source": "bumble_2_adult_eat.png",
+      "file": "brown_carrot.png",
+      "cell": {
+        "column": 2,
+        "row": 2
+      }
+    },
+    {
+      "id": "white_cookie",
+      "source": "bumble_1_adult_catch_success.png",
+      "file": "white_cookie.png",
+      "cell": {
+        "column": 3,
+        "row": 2
+      }
+    }
+  ]
+}
