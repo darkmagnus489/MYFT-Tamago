@@ -125,7 +125,7 @@ func run() -> void:
 	check(main.state.completed() == 4 and main.state.bond == 80, "care buttons reach simulation")
 	check(main.chores_label.text.contains("Done"), "daily completion updates UI")
 	check(main.room.anim == "side" or main.room.anim == "happy", "clean action triggers reaction")
-	check(main.room.size == Vector2(320,264), "room retains portrait layout")
+	check(is_equal_approx(main.room.size.aspect(), 336.0/280) and main.room.scale.x == main.room.scale.y, "room preserves artwork aspect")
 	main.open_play()
 	var repeat_game = main.active_play
 	repeat_game.start_round("hop")
@@ -399,7 +399,7 @@ func run() -> void:
 	main.room.flipped = true
 	var rect_left: Rect2 = main.room.buddy_draw_rect(Vector2(82,98),0,2)
 	check(rect_left == rect_right and rect_left.get_center().x == 164.0 and rect_left.size.x > 0.0, "left and right sprites align over the same shadow")
-	check(main.bars["food"].size.y <= 15.0 and main.bars["play"].size.y <= 15.0, "need bars do not overlap second row labels")
+	check(main.bars.food.size == Vector2(48,48) and not main.bars.food.get_rect().intersects(main.bars.play.get_rect()), "HUD icons fit without overlap")
 	# Sound preference, original clips and game hooks.
 	check(main.sfx.EFFECTS.size() == 14, "all 14 sound effects load")
 	var before_sounds: int = main.sfx.played_count

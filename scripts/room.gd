@@ -26,6 +26,8 @@ var rug: Texture2D = preload("res://assets/room/rug_default.png")
 var bed: Texture2D = preload("res://assets/room/bed_default.png")
 var door := Button.new()
 var preview := ""
+var upper := 0.0
+var lower := 0.0
 
 const Art = preload("res://scripts/buddy_art.gd")
 var bond_hearts := 3
@@ -69,6 +71,13 @@ func setup_door() -> void:
 	layout_door()
 
 func draw_interior(light: Color) -> void:
+	if upper > 0:
+		draw_texture_rect_region(foreground(), Rect2(0,-upper,size.x,upper),Rect2(0,0,336,1),light)
+	var offset := 0.0
+	while offset < lower:
+		var h := minf(48, lower-offset)
+		draw_texture_rect_region(NEUTRAL, Rect2(0,size.y+offset,size.x,h),Rect2(0,174,336,h),light)
+		offset += h
 	draw_set_transform(Vector2.ZERO, 0, size / CANVAS)
 	draw_texture(WINDOWS[environment()], Vector2(146,36))
 	draw_texture(foreground(), Vector2.ZERO, light)

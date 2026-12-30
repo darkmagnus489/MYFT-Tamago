@@ -25,7 +25,7 @@ const PAPER := Color("#f2e9cf")
 const DARK := Color("#243b40")
 const KEYS := ["food", "play", "rest", "clean"]
 const NAMES := ["Feed", "Play", "Rest", "Clean"]
-const COLORS := [Color("#d7a35b"), Color("#d28185"), Color("#8ca5c9"), Color("#75ac99")]
+const METER_KEYS := ["food","happiness","energy","cleanliness"]
 
 var state
 var room
@@ -50,14 +50,6 @@ func style(fill: Color, border: Color, radius: int = 8, border_width: int = 1) -
 	s.set_border_width_all(border_width)
 	s.set_corner_radius_all(radius)
 	return s
-
-func panel(pos: Vector2, s: Vector2, fill: Color, border: Color, radius: int = 8) -> Panel:
-	var node := Panel.new()
-	node.position = pos
-	node.size = s
-	node.add_theme_stylebox_override("panel", style(fill, border, radius))
-	add_child(node)
-	return node
 
 func label_at(txt: String, pos: Vector2, s: Vector2, font_size: int, color: Color = INK, centered: bool = false) -> Label:
 	var node := Label.new()
@@ -91,6 +83,192 @@ func button_at(txt: String, pos: Vector2, s: Vector2, font_size: int = 16, small
 	add_child(node)
 	return node
 
+const Sheet = preload("res://scripts/bottom_panel.gd")
+var sheet: Control
+var header: Panel
+var settings: Button
+var journal_button: Button
+var pool: Control
+var modal_back: ColorRect
+var stat_labels := []
+var stat_meters := []
+var panel_status: Label
+
+func icon_button(caption: String, texture: Texture2D, callback: Callable) -> Button:
+	var b := Button.new()
+	b.tooltip_text = caption
+	b.flat = true
+	b.icon = texture
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.expand_icon = true
+	b.custom_minimum_size = Vector2(48,48)
+	b.pressed.connect(callback)
+	add_child(b)
+	return b
+
+func safe_area() -> Rect2:
+	var area := Rect2(Vector2.ZERO, size)
+	if OS.has_feature("mobile"):
+		var display := Rect2(DisplayServer.get_display_safe_area())
+		var safe := area.intersection(get_screen_transform().affine_inverse() * display)
+		if safe.has_area():
+			return safe
+	return area
+
+func layout_room() -> void:
+	var area := safe_area()
+	var mid := area.get_center().x
+	var start := area.position.y
+	var end := area.end.y
+	# Preserve target sizes on tall phones and center the authored HUD on tablets.
+	var x := mid - 180
+	header.position = Vector2(x,start)
+	header.size = Vector2(360,104)
+	buddy_label.position = Vector2(x+14,start+5)
+	mood_label.position = Vector2(x+14,start+29)
+	day_label.position = Vector2(x+261,start+8)
+	clock_label.position = Vector2(x+261,start+26)
+	for i in 5:
+		heart_icons[i].position = Vector2(x+140+i*24,start+5)
+	for i in 4:
+		bars[KEYS[i]].position = Vector2(x+14+i*56,start+47)
+		action_buttons[KEYS[i]].position = Vector2(x+8+i*87,end-88)
+	journal_button.position = Vector2(x+237,start+47)
+	settings.position = Vector2(x+294,start+47)
+	message_label.position = Vector2(x+5,end-39)
+	chores_label.position = Vector2(x+6,end-21)
+	save_label.position = Vector2(x+139,end-21)
+	for label in [day_label, clock_label, mood_label, chores_label, message_label, save_label]:
+		label.clip_text = true
+		label.size.y = 18
+	var height := end-start-196
+	var available := height
+	if is_instance_valid(sheet):
+		var panel_height := 252 if developer_clock else 210
+		if sheet.tabs.visible:
+			panel_height = 282 if sheet.selected == 1 else 258
+		sheet.layout(area,panel_height)
+		available = sheet.surface.position.y - start - 104
+	# Leave at least the upper 90% of the scene visible above the sheet.
+	var factor := minf(area.size.x/320, minf(height,available/0.9)/room.size.y)
+	room.scale = Vector2.ONE * factor
+	var extra: float = height - room.size.y * factor
+	var above := roundf(maxf(0, available - room.size.y * factor) * 0.52)
+	room.position = Vector2(mid - 160*factor, start+103+above)
+	room.upper = above/factor
+	room.lower = (extra-above)/factor
+	room.queue_redraw()
+	hatch_button.position = Vector2(mid-78, end-149)
+	for screen in [active_journal, active_play]:
+		if is_instance_valid(screen):
+			var ratio := minf(area.size.x/360, area.size.y/640)
+			screen.scale = Vector2.ONE * ratio
+			screen.position = area.get_center() - Vector2(180,320)*ratio
+
+func show_legacy(screen: Control) -> void:
+	modal_back = ColorRect.new()
+	modal_back.color = DARK
+	add_child(modal_back)
+	modal_back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(screen)
+	layout_room()
+
+func open_settings() -> void:
+	if sheet or active_journal or active_play:
+		return
+	lock_room_focus()
+	sheet = Sheet.new()
+	add_child(sheet)
+	sheet.dismissed.connect(close_sheet)
+	sheet.heading.text = "Settings"
+	var row := HBoxContainer.new()
+	sheet.body.add_child(row)
+	sound_button.reparent(row,false)
+	var details := Sheet.button("Buddy stats",false)
+	details.pressed.connect(show_stats)
+	row.add_child(details)
+	if developer_clock:
+		var dev := HBoxContainer.new()
+		sheet.body.add_child(dev)
+		for b in debug_buttons:
+			b.reparent(dev,false)
+	panel_status = Label.new()
+	panel_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel_status.add_theme_color_override("font_color",Sheet.INK)
+	panel_status.add_theme_font_size_override("font_size",13)
+	sheet.body.add_child(panel_status)
+	var done := Sheet.button("Done",true)
+	done.pressed.connect(close_sheet)
+	sheet.actions.add_child(done)
+	update_panel()
+	layout_room()
+	sheet.slide_in()
+
+func show_stats() -> void:
+	sound_button.reparent(pool,false)
+	for b in debug_buttons:
+		b.reparent(pool,false)
+	for node in sheet.body.get_children() + sheet.actions.get_children():
+		node.hide()
+		node.queue_free()
+	panel_status = null
+	sheet.heading.text = "Buddy stats"
+	sheet.tab_selected.connect(show_tab)
+	sheet.set_tabs(["Needs","Records"])
+	var back := Sheet.button("Back",false)
+	back.pressed.connect(func(): close_sheet(); open_settings())
+	sheet.actions.add_child(back)
+	sheet.close_button.grab_focus()
+	layout_room()
+
+func show_tab(index: int) -> void:
+	if footer_bests.get_parent() != pool:
+		footer_bests.reparent(pool,false)
+	stat_labels.clear()
+	stat_meters.clear()
+	for child in sheet.body.get_children():
+		child.hide()
+		child.queue_free()
+	if index == 0:
+		var row := HBoxContainer.new()
+		sheet.body.add_child(row)
+		for key in KEYS:
+			var meter := NeedBar.new()
+			meter.setup(METER_KEYS[KEYS.find(key)])
+			var label: Label = sheet.slot(meter,"",row)
+			stat_meters.append(meter)
+			stat_labels.append(label)
+		update_panel()
+	else:
+		footer_bests.reparent(sheet.body,false)
+		var trophy := TextureRect.new()
+		trophy.texture = preload("res://assets/ui/hud/records.png")
+		trophy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		trophy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sheet.slot(trophy,"%d retired Buddies" % state.life.journal.size(),sheet.body)
+	layout_room()
+
+func update_panel() -> void:
+	if is_instance_valid(panel_status):
+		panel_status.text = save_label.text
+	for i in stat_labels.size():
+		stat_meters[i].value = bars[KEYS[i]].value
+		stat_labels[i].text = "%d%%" % roundi(bars[KEYS[i]].value)
+
+func close_sheet() -> void:
+	for child in [sound_button,footer_bests] + debug_buttons:
+		if child.get_parent() != pool:
+			child.reparent(pool,false)
+	panel_status = null
+	stat_labels.clear()
+	stat_meters.clear()
+	remove_child(sheet)
+	sheet.queue_free()
+	sheet = null
+	unlock_room_focus()
+	settings.grab_focus()
+	layout_room()
+
 func _ready() -> void:
 	state = Storage.load_state()
 	developer_clock = ((OS.is_debug_build() and not OS.has_feature("android")) or OS.has_feature("tamago_test")) and not "--release-ui" in OS.get_cmdline_user_args()
@@ -100,70 +278,70 @@ func _ready() -> void:
 	add_child(sfx)
 	sfx.set_enabled(state.sound_enabled)
 	sync_device_clock()
-	panel(Vector2.ZERO, Vector2(360, 640), DARK, DARK, 0)
-	label_at("MYFT-Tamago", Vector2(16, 7), Vector2(224, 36), 24, Color("#f2e9cf"))
-	day_label = label_at("", Vector2(246, 6), Vector2(98, 19), 13, Color("#e0d8b8"), true)
-	clock_label = label_at("", Vector2(246, 24), Vector2(98, 18), 12, Color("#e0d8b8"), true)
-	panel(Vector2(12, 48), Vector2(336, 87), PAPER, Color("#94a48f"))
-	for i in range(4):
-		var x := 24 + (i % 2) * 164
-		var y := 53 + int(i / 2.0) * 39
-		var key: String = KEYS[i]
-		var names := ["Food", "Happiness", "Energy", "Cleanliness"]
-		label_at(names[i], Vector2(x, y), Vector2(145, 18), 13)
-		var bar := NeedBar.new()
-		bar.position = Vector2(x, y + 21)
-		bar.size = Vector2(148,10)
-		bar.fill_color = COLORS[i]
-		add_child(bar)
-		bars[key] = bar
-	panel(Vector2(12, 143), Vector2(336, 280), Color("#a2b99c"), Color("#c6d7b6"), 6)
+	if DisplayServer.get_name() != "headless":
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	texture_filter = TEXTURE_FILTER_NEAREST
 	room = Room.new()
-	room.position = Vector2(20, 151)
-	room.size = Vector2(320, 264)
+	room.size = Vector2(320, 320 * 280.0 / 336)
 	add_child(room)
 	room.exit_requested.connect(open_play)
-	panel(Vector2(12, 430), Vector2(336, 70), PAPER, Color("#94a48f"))
-	buddy_label = label_at("", Vector2(24, 436), Vector2(155, 24), 16)
+	header = Panel.new()
+	header.add_theme_stylebox_override("panel", Sheet.patch(Sheet.FRAME))
+	add_child(header)
+	buddy_label = label_at("", Vector2.ZERO, Vector2(126,24), 17, Sheet.INK)
 	buddy_label.clip_text = true
-	hatch_button = button_at("Hatch egg",Vector2(104,365),Vector2(152,44),17)
-	hatch_button.pressed.connect(hatch_buddy)
-	for i in range(5):
-		var icon := TextureRect.new()
-		icon.position = Vector2(184 + i * 29, 438)
-		icon.size = Vector2(26, 24)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(icon)
-		heart_icons.append(icon)
-	mood_label = label_at("", Vector2(24, 464), Vector2(310, 19), 12, MUTED)
+	day_label = label_at("", Vector2.ZERO, Vector2(91,19), 13, Sheet.INK,true)
+	clock_label = label_at("", Vector2.ZERO, Vector2(91,18),12,Sheet.INK,true)
+	mood_label = label_at("", Vector2.ZERO, Vector2(246,18),12,Sheet.INK)
 	mood_label.clip_text = true
-	message_label = label_at("", Vector2(24, 480), Vector2(310, 17), 12, MUTED)
-	for i in range(4):
-		var button := button_at(NAMES[i], Vector2(12 + i * 85, 510), Vector2(81, 49), 15)
+	for i in 5:
+		var icon := TextureRect.new()
+		icon.size = Vector2(24,24)
+		icon.mouse_filter = MOUSE_FILTER_IGNORE
+		heart_icons.append(icon)
+		add_child(icon)
+	for i in 4:
+		var meter := NeedBar.new()
+		meter.setup(METER_KEYS[i])
+		meter.size = Vector2(48,48)
+		add_child(meter)
+		bars[KEYS[i]] = meter
+		var b := Sheet.button(NAMES[i], true)
+		b.size = Vector2(82,48)
+		add_child(b)
 		if KEYS[i] == "play":
-			button.pressed.connect(open_play)
+			b.pressed.connect(open_play)
 		else:
-			button.pressed.connect(do_care.bind(KEYS[i]))
-		action_buttons[KEYS[i]] = button
-	chores_label = label_at("", Vector2(12, 562), Vector2(232, 28), 13, Color("#e8e1c8"), true)
-	var journal_button := button_at("Journal",Vector2(246,562),Vector2(102,28),13,true)
-	journal_button.pressed.connect(open_journal)
-	# Test-time controls are absent from the normal release build.
-	if developer_clock:
-		var advance_button := button_at("+24h test", Vector2(12, 591), Vector2(100, 27), 13, true)
-		advance_button.pressed.connect(advance_test)
-		debug_buttons.append(advance_button)
-		var hour_button := button_at("+1h test", Vector2(118, 591), Vector2(100, 27), 13, true)
-		hour_button.pressed.connect(advance_hour)
-		debug_buttons.append(hour_button)
-	else:
-		footer_bests = label_at("",Vector2(12,591),Vector2(206,27),13,Color("#e8e1c8"),true)
-	sound_button = button_at("Sound: On",Vector2(224,591),Vector2(124,27),13,true)
+			b.pressed.connect(do_care.bind(KEYS[i]))
+		action_buttons[KEYS[i]] = b
+	journal_button = icon_button("Journal",preload("res://assets/ui/hud/journal.png"), open_journal)
+	settings = icon_button("Settings",preload("res://assets/ui/hud/settings.png"), open_settings)
+	hatch_button = Sheet.button("Hatch egg", true)
+	hatch_button.size = Vector2(156,48)
+	add_child(hatch_button)
+	hatch_button.pressed.connect(hatch_buddy)
+	chores_label = label_at("",Vector2.ZERO,Vector2(133,18),12,Sheet.CREAM,true)
+	message_label = label_at("",Vector2.ZERO,Vector2(350,18),12,Sheet.CREAM,true)
+	save_label = label_at("",Vector2.ZERO,Vector2(218,18),10,Sheet.CREAM,true)
+	# Panel content lives in a hidden pool between visits.
+	pool = Control.new()
+	add_child(pool)
+	pool.hide()
+	sound_button = Sheet.button("",true)
 	sound_button.pressed.connect(toggle_sound)
-	save_label = label_at("Local save",Vector2(12,617),Vector2(336,23),10,Color("#c7d6bf"),true)
+	pool.add_child(sound_button)
+	footer_bests = Label.new()
+	footer_bests.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer_bests.add_theme_color_override("font_color",Sheet.INK)
+	pool.add_child(footer_bests)
+	if developer_clock:
+		for hours in [1,24]:
+			var b := Sheet.button("+%dh test" % hours,false)
+			b.pressed.connect(advance_hour if hours == 1 else advance_test)
+			pool.add_child(b)
+			debug_buttons.append(b)
+	resized.connect(layout_room)
+	layout_room()
 	message_label.text = "Tap Hatch to meet your Buddy." if state.life.is_egg() else "Tap a chore to care for your Buddy."
 	refresh()
 	save_game()
@@ -194,7 +372,7 @@ func refresh() -> void:
 		footer_bests.text = "Best: Catch %d  •  Hop %d" % [state.bests.snack,state.bests.hop]
 	var hearts: int = state.hearts()
 	for i in range(5):
-		heart_icons[i].texture = preload("res://assets/heart_full.png") if i < hearts else preload("res://assets/heart_empty.png")
+		heart_icons[i].texture = preload("res://assets/ui/hud/trust_full.png") if i < hearts else preload("res://assets/ui/hud/trust_empty.png")
 	for key in KEYS:
 		bars[key].value = state.needs[key]
 		var idx := KEYS.find(key)
@@ -207,16 +385,24 @@ func refresh() -> void:
 		mood_label.text = state.life.palette_name() + " • " + mood_label.text
 		if not state.life.nickname.is_empty():
 			mood_label.text = state.life.species + " • " + mood_label.text
-	chores_label.text = "No chores until hatching" if egg else "Daily chores: %d / 4%s" % [state.completed(), "  •  Done!" if state.completed() == 4 else ""]
+	chores_label.text = "Hatch to start" if egg else "Chores: %d / 4%s" % [state.completed(), "  •  Done!" if state.completed() == 4 else ""]
 	var stage: String = state.life.stage(state.day())
 	if not egg and last_species == state.life.species and not last_growth.is_empty() and last_growth != stage:
 		play_sound("growth")
 	last_growth = stage
 	last_species = state.life.species
+	# Fit a saved nickname and the longest sleeping status without truncation.
+	for label in [buddy_label, mood_label, save_label, message_label]:
+		var font: Font = label.get_theme_font("font")
+		var fs := 17 if label == buddy_label else (10 if label == save_label else 12)
+		while fs > 8 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x > label.size.x:
+			fs -= 1
+		label.add_theme_font_size_override("font_size",fs)
 	room.set_buddy(state.life.species,stage,state.life.variant)
 	room.bond_hearts = hearts
 	room.cleanliness = state.needs["clean"]
 	room.set_night(state.is_sleeping())
+	update_panel()
 	if is_instance_valid(active_journal):
 		active_journal.refresh_day()
 	if is_instance_valid(active_play):
@@ -255,7 +441,7 @@ func hatch_buddy(chosen: String = "", chosen_variant: int = -1) -> void:
 		refresh()
 
 func open_journal() -> void:
-	if is_instance_valid(active_journal) or is_instance_valid(active_play):
+	if sheet or is_instance_valid(active_journal) or is_instance_valid(active_play):
 		return
 	sync_device_clock()
 	lock_room_focus()
@@ -263,7 +449,7 @@ func open_journal() -> void:
 	active_journal.host = self
 	active_journal.state = state
 	active_journal.exited.connect(close_journal)
-	add_child(active_journal)
+	show_legacy(active_journal)
 
 func close_journal() -> void:
 	if is_instance_valid(active_journal):
@@ -282,20 +468,24 @@ func lock_room_focus() -> void:
 			child.focus_mode = Control.FOCUS_NONE
 
 func unlock_room_focus() -> void:
+	if is_instance_valid(modal_back):
+		remove_child(modal_back)
+		modal_back.queue_free()
+		modal_back = null
 	for b in room_focus_modes:
 		if is_instance_valid(b):
 			b.focus_mode = room_focus_modes[b]
 	room_focus_modes.clear()
 
 func open_play() -> void:
-	if state.life.is_egg() or is_instance_valid(active_journal) or is_instance_valid(active_play):
+	if sheet or state.life.is_egg() or is_instance_valid(active_journal) or is_instance_valid(active_play):
 		return
 	lock_room_focus()
 	active_play = PlayScreen.new()
 	active_play.host = self
 	active_play.bests = state.bests.duplicate()
 	active_play.exited.connect(close_play)
-	add_child(active_play)
+	show_legacy(active_play)
 
 func close_play() -> void:
 	if is_instance_valid(active_play):
@@ -357,6 +547,7 @@ func save_game() -> bool:
 	save_label.text = "Saved locally" if ok else "Save failed. Retry."
 	if state.write_blocked:
 		save_label.text = "Save protected. Check files before retrying."
+	update_panel()
 	return ok
 
 func _notification(what: int) -> void:

@@ -29,12 +29,12 @@ func run() -> void:
 	check(not room.door.visible and main.active_play == null, "egg cannot exit")
 	main.hatch_buddy("Bumble", 0)
 	await process_frame
-	check(room.door.size == Vector2(70,94) and room.door.get_rect().has_point(Vector2(87,98)), "portrait target includes knob")
-	await tap(Vector2(188,210))
+	check(room.door.size == Vector2(70,95) and room.door.get_rect().has_point(Vector2(87,98)), "portrait target includes knob")
+	await tap(room.get_global_transform() * Vector2(168,60))
 	check(main.active_play == null, "window is inert")
 	await tap(center)
 	check(is_instance_valid(main.active_play) and not main.state.chores.play, "door opens selection without awarding care")
-	await tap(Vector2(180,585))
+	await tap(main.active_play.get_global_transform() * Vector2(180,585))
 	check(main.active_play == null, "back returns to room")
 	if DisplayServer.get_name() != "headless":
 		for down in [true, false]:
