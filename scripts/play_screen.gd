@@ -1,0 +1,255 @@
+extends Control
+
+signal round_finished(game: String, score: int)
+signal exited
+const Model = preload("res://scripts/play_state.gd")
+const Art = preload("res://scripts/buddy_art.gd")
+const BUDDY = preload("res://assets/bumble_idle.png")
+const HAPPY = preload("res://assets/bumble_happy.png")
+const APPLES = [
+	preload("res://assets/apple_red.png"),
+	preload("res://assets/apple_gold.png"),
+	preload("res://assets/apple_green.png"),
+]
+const SUMMER = preload("res://assets/minigame_summer.png")
+const SUMMER_LOOP = preload("res://assets/minigame_summer_loop.png")
+const APPLE_DRAW_SIZE := Vector2(32, 32)
+const GROUND = preload("res://assets/minigame_ground.png")
+const BUSH = preload("res://assets/minigame_bush.png")
+const DARK := Color("#243b40")
+const PAPER := Color("#f2e9cf")
+const INK := Color("#344c50")
+const FIELD := Rect2(20, 122, 320, 320)
+var model = Model.new()
+var host
+var buddy_texture: Texture2D = BUDDY
+var happy_texture: Texture2D = HAPPY
+var buddy_name := "Bumble"
+var screen := "menu"
+var bests := {"snack": 0, "hop": 0}
+var score_label: Label
+var clock_label: Label
+var info_label: Label
+var play_again: Button
+var menu_button: Button
+var drag_active := false
+var touch_id := -1
+var suspended := false
+
+func _ready() -> void:
+	var sp: String = host.state.life.species
+	if not sp.is_empty():
+		var stage: String = host.state.life.stage(host.state.day())
+		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
+		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")
+		buddy_name = host.state.life.display_name()
+	size = Vector2(360, 640)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	show_menu()
+
+func wipe() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	drag_active = false
+	touch_id = -1
+	queue_redraw()
+
+func title(txt: String, pos: Vector2, extent: Vector2, fs: int = 16, color: Color = PAPER) -> Label:
+	var l: Label = host.label_at(txt, pos, extent, fs, color, true)
+	host.remove_child(l)
+	add_child(l)
+	return l
+
+func button(txt: String, pos: Vector2, extent: Vector2, cb: Callable, fs: int = 16) -> Button:
+	var b: Button = host.button_at(txt, pos, extent, fs)
+	host.remove_child(b)
+	add_child(b)
+	b.pressed.connect(cb)
+	return b
+
+func show_menu() -> void:
+	model.running = false
+	wipe()
+	screen = "menu"
+	title("Playtime", Vector2(20, 20), Vector2(320, 42), 28)
+	title("Choose a game with " + buddy_name, Vector2(20, 64), Vector2(320, 26), 14)
+	button("Snack Catch", Vector2(20, 190), Vector2(320, 55), start_round.bind("snack"), 22)
+	title("Catch falling snacks · 30 seconds", Vector2(20, 247), Vector2(320, 22), 14)
+	title("Personal best: %d" % bests.snack, Vector2(20, 271), Vector2(320, 24), 15)
+	button("Buddy Hop", Vector2(20, 375), Vector2(320, 55), start_round.bind("hop"), 22)
+	title("Jump over obstacles · endless run", Vector2(20, 432), Vector2(320, 22), 14)
+	title("Personal best: %d" % bests.hop, Vector2(20, 456), Vector2(320, 24), 15)
+	button("Back to room", Vector2(20, 562), Vector2(320, 53), close_screen)
+	queue_redraw()
+
+func start_round(game: String) -> void:
+	wipe()
+	model.start(game)
+	screen = "playing"
+	title("Snack Catch" if game == "snack" else "Buddy Hop", Vector2(20, 12), Vector2(320, 40), 25)
+	score_label = title("Score: 0", Vector2(20, 60), Vector2(145, 40), 19)
+	clock_label = title("30s" if game == "snack" else "Best: %d" % bests.hop, Vector2(195, 60), Vector2(145, 40), 19)
+	info_label = title("Drag left or right to catch snacks" if game == "snack" else "Tap the field to jump", Vector2(20, 460), Vector2(320, 32), 15)
+	if game == "hop":
+		button("JUMP", Vector2(20, 501), Vector2(320, 48), jump_with_sound, 21)
+		title("Space also jumps", Vector2(20, 552), Vector2(320, 20), 12)
+	else:
+		title("Missed snacks do not end the game.", Vector2(20, 509), Vector2(320, 30), 12)
+	button("Quit round", Vector2(20, 586), Vector2(320, 42), show_menu, 15)
+	queue_redraw()
+
+func close_screen() -> void:
+	model.running = false
+	exited.emit()
+
+func finish_round() -> void:
+	if screen != "playing":
+		return
+	screen = "result"
+	var game: String = model.mode
+	var score: int = model.score
+	var new_best := score > int(bests[game])
+	if new_best:
+		bests[game] = score
+	host.play_sound("best" if new_best else "finish")
+	round_finished.emit(game, score)
+	wipe()
+	title("Time's up!" if game == "snack" else "Nice run!", Vector2(20, 20), Vector2(320, 48), 28)
+	title("Score", Vector2(20, 245), Vector2(320, 35), 20)
+	title(str(score), Vector2(20, 280), Vector2(320, 64), 46)
+	title("New personal best!" if new_best else "Personal best: %d" % bests[game], Vector2(20, 353), Vector2(320, 30), 17)
+	title("Play chore complete!", Vector2(20, 396), Vector2(320, 35), 16)
+	play_again = button("Play again", Vector2(20, 462), Vector2(320, 51), start_round.bind(game))
+	menu_button = button("Choose another game", Vector2(20, 520), Vector2(320, 47), show_menu, 15)
+	button("Back to room", Vector2(20, 574), Vector2(320, 46), close_screen)
+	queue_redraw()
+
+func set_suspended(value: bool) -> void:
+	suspended = value
+	drag_active = false
+	touch_id = -1
+
+func _process(delta: float) -> void:
+	if suspended or screen != "playing":
+		return
+	var previous_score: int = model.score
+	model.step(delta)
+	if model.score > previous_score:
+		host.play_sound("catch" if model.mode == "snack" else "point")
+	score_label.text = "Score: %d" % model.score
+	if model.mode == "snack":
+		clock_label.text = "%ds" % int(ceil(maxf(0.0, Model.SNACK_DURATION - model.elapsed)))
+	if not model.running:
+		finish_round()
+	queue_redraw()
+
+func jump_with_sound() -> void:
+	var prior_velocity: float = model.velocity
+	model.jump()
+	if model.velocity < 0.0 and prior_velocity >= 0.0:
+		host.play_sound("jump")
+
+func _gui_input(event: InputEvent) -> void:
+	if suspended or screen != "playing":
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and FIELD.has_point(event.position):
+			touch_id = event.index
+			if model.mode == "snack":
+				model.aim(event.position.x - FIELD.position.x)
+			else:
+				jump_with_sound()
+			accept_event()
+		elif not event.pressed and touch_id == event.index:
+			touch_id = -1
+			accept_event()
+	elif event is InputEventScreenDrag and event.index == touch_id and model.mode == "snack":
+		model.aim(event.position.x - FIELD.position.x)
+		accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and FIELD.has_point(event.position):
+			drag_active = true
+			if model.mode == "snack":
+				model.aim(event.position.x - FIELD.position.x)
+			else:
+				jump_with_sound()
+			accept_event()
+		elif not event.pressed:
+			drag_active = false
+	elif event is InputEventMouseMotion and drag_active and model.mode == "snack":
+		model.aim(event.position.x - FIELD.position.x)
+		accept_event()
+
+func _input(event: InputEvent) -> void:
+	if not suspended and screen == "playing" and model.mode == "hop" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		jump_with_sound()
+		get_viewport().set_input_as_handled()
+
+# A presentation-only distance integrating the existing runner speed curve.
+# Using model time also freezes scrolling while paused and resets on new rounds.
+static func hop_distance(seconds: float) -> float:
+	var t := maxf(seconds, 0.0)
+	var ramp_time := (230.0 - 122.0) / 2.5
+	var ramp := minf(t, ramp_time)
+	return 122.0 * ramp + 1.25 * ramp * ramp + 230.0 * maxf(0.0, t - ramp_time)
+
+static func strip_offset(distance: float, texture_width: int) -> int:
+	return posmod(int(floor(distance / 2.0)), texture_width)
+
+func draw_scrolling_strip(texture: Texture2D, destination: Rect2, distance: float) -> void:
+	# Wrap a source strip, keeping every pixel at exactly 2x scale.
+	var source_x := strip_offset(distance, texture.get_width())
+	var left_px := int(destination.size.x / 2.0)
+	var draw_x := destination.position.x
+	while left_px > 0:
+		var count := mini(left_px, texture.get_width() - source_x)
+		draw_texture_rect_region(texture, Rect2(draw_x, destination.position.y, count * 2, destination.size.y), Rect2(source_x, 0, count, destination.size.y / 2.0))
+		left_px -= count
+		draw_x += count * 2
+		source_x = 0
+
+func draw_apple(texture: Texture2D, center: Vector2) -> void:
+	# Preserve the original 16px sprite at a crisp 2x scale and clip it to the field.
+	var full := Rect2(center.round() - APPLE_DRAW_SIZE / 2.0, APPLE_DRAW_SIZE)
+	var visible := full.intersection(FIELD)
+	if visible.has_area():
+		draw_texture_rect_region(texture, visible, Rect2((visible.position - full.position) / 2.0, visible.size / 2.0))
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, Vector2(360, 640)), DARK)
+	if screen == "menu":
+		draw_texture_rect(happy_texture, Rect2(145, 99, 70, 76), false)
+		draw_texture_rect(buddy_texture, Rect2(145, 299, 70, 71), false)
+		return
+	if screen == "result":
+		draw_texture_rect(happy_texture, Rect2(116, 91, 128, 139), false)
+		return
+	draw_rect(FIELD.grow(3), Color("#a6b99a"))
+	var landscape_rect := Rect2(FIELD.position, Vector2(320, 285))
+	var ground_rect := Rect2(FIELD.position + Vector2(0, Model.FLOOR), Vector2(320, 35))
+	if model.mode == "hop":
+		var distance := hop_distance(model.elapsed)
+		draw_scrolling_strip(SUMMER_LOOP, landscape_rect, distance * 0.28)
+		draw_scrolling_strip(GROUND, ground_rect, distance)
+	else:
+		draw_texture_rect_region(SUMMER, landscape_rect, Rect2(0, 0, 160, 142.5))
+		draw_texture_rect_region(GROUND, ground_rect, Rect2(0, 0, 160, 17.5))
+	var origin := FIELD.position
+	if model.mode == "snack":
+		for obj in model.objects:
+			var p := origin + Vector2(obj.x, obj.y)
+			draw_apple(APPLES[obj.kind], p)
+	else:
+		for obj in model.objects:
+			var x: float = clampf(obj.x, 0, 320)
+			var w: float = clampf(obj.x + obj.width, 0, 320) - x
+			if w > 0:
+				# Crop at the field edge rather than squeezing the incoming bush.
+				var texture_size := BUSH.get_size()
+				var src := Rect2((x - obj.x) / obj.width * texture_size.x, 0, w / obj.width * texture_size.x, texture_size.y)
+				draw_texture_rect_region(BUSH, Rect2(origin + Vector2(x, Model.FLOOR - obj.height), Vector2(w, obj.height)), src)
+	var p := origin + Vector2(model.player_x, Model.FLOOR + model.jump_y)
+	draw_rect(Rect2(origin + Vector2(model.player_x-17, Model.FLOOR-2), Vector2(34, 3)), Color("#8a7867"))
+	draw_texture_rect(buddy_texture, Rect2(p - Vector2(21, 44), Vector2(42, 45)), false)

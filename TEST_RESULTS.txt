@@ -1,0 +1,148 @@
+v0.6.3 scrolling and larger apples
+CORE SUITE
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS: initial day and bond
+PASS: all chores grant one heart
+PASS: repeat care cannot farm bond
+PASS: completed day rolls over without bond loss
+PASS: needs decay while time advances
+PASS: long neglect bounded at zero
+PASS: care restores needs immediately, bond only one heart
+PASS: bond can be regained over several days
+PASS: offline clock advances two missing days
+PASS: clock rollback cannot rewind or duplicate time
+PASS: JSON versioned restore
+PASS: restored state matches
+PASS: write local save
+PASS: real disk persistence
+PASS: replace local save
+PASS: updated save survives reload
+PASS: recover previous valid save after corruption
+PASS: fresh install starts with egg and no care buttons
+PASS: main scene hatches into fresh day-one Bumble
+PASS: five pixel hearts reflect Bond
+PASS: desktop pointer activates Feed
+PASS: Play opens minigame selection
+PASS: opening menu does not grant care
+PASS: pointer moves snack catcher
+PASS: drag updates catcher position
+PASS: finished snack round records personal best
+PASS: finished game fulfills Play chore
+PASS: care buttons reach simulation
+PASS: daily completion updates UI
+PASS: clean action triggers reaction
+PASS: room retains portrait layout
+PASS: replaying at full daily care cannot farm Bond
+PASS: test clock resets chores
+PASS: personal best survives disk reload
+PASS: lower score cannot erase best
+PASS: tap on field jumps
+PASS: Buddy Hop saves separate best
+PASS: quit cancels active round
+PASS: back to room closes minigames
+PASS: v0.1 save migrates without losing Bond
+PASS: night starts at 22:00
+PASS: energy decays during awake hour
+PASS: four hours of offline sleep regenerate energy across midnight
+PASS: Bumble wakes fully rested at 06:00
+PASS: automatic sleep does not falsely complete chores
+PASS: other needs continue to decay while sleeping
+PASS: morning energy resumes normal decay
+PASS: manual nap still fulfills daily Rest
+PASS: local timezone offset controls bedtime
+PASS: test clock advances into bedtime
+PASS: real clock sync retains simulated hour shift
+PASS: test clock shift survives serialization
+PASS: offline progression retains test shift
+PASS: v0.2 save migrates preserving both records
+PASS: long offline gap matches day-by-day progression
+PASS: interrupted write recovers valid temp snapshot
+PASS: recovered temp is promoted to primary
+PASS: app suspend freezes minigame
+PASS: suspend writes personal bests to save
+PASS: resume reconciles offline time and resumes minigame
+PASS: resumed minigame continues rather than consuming background time
+PASS: night presentation and sleeping status visible
+PASS: daylight returns when awake
+PASS: hour test button updates simulation clock
+PASS: egg waits indefinitely without aging or neglect
+PASS: hatch only once and retains selected species
+PASS: exact growth boundaries
+PASS: cannot retire before day 14
+PASS: eligible on day 14
+PASS: perfect 14-day care scores 100
+PASS: first-14-days score freezes despite later neglect
+PASS: retire archives Buddy and creates new egg
+PASS: retirement retains name species score and global high score
+PASS: egg can't create duplicate journal entry
+PASS: second raising starts fresh without deleting collection
+PASS: missed care scores zero
+PASS: individual chore score uses daily completion
+PASS: second retirement adds record
+PASS: duplicate species remain separate records
+PASS: egg, journal and scores survive save round trip
+PASS: v0.3 migration preserves active species, age, and records
+PASS: legacy score never invents unavailable past days
+PASS: random hatching reaches all three species
+PASS: Journal opens from room
+PASS: nickname saves and updates room
+PASS: retirement preview requires explicit confirmation
+PASS: cancel retirement retains current Buddy
+PASS: retirement UI returns to egg
+PASS: Dino appears in room and minigame
+PASS: journal displays archived score details
+PASS: retirement and new hatch persist on disk
+PASS: random eggs can hatch all nine appearances
+PASS: all 189 frames load and all 27 growth/appearance combinations are unique
+PASS: active palette survives save reload
+PASS: retired and current palettes are independent and persist
+PASS: v0.4 migration supplies default colours without losing collection
+PASS: room swaps actual stage texture
+PASS: left-facing sprite is an exact mirrored frame
+PASS: left and right sprites align over the same shadow
+PASS: need bars do not overlap second row labels
+PASS: all 14 sound effects load
+PASS: enabled sound reaches audio player
+PASS: sound toggle mutes effects and updates UI
+PASS: muted preference persists in save
+PASS: unmute persists and re-enables sound
+PASS: care action plays sound
+PASS: Buddy Hop plays jump effect
+PASS: approved cute jump sound loaded
+PASS: catch uses dedicated crunch sound
+PASS: approved crunch duration preserved
+PASS: summer scenery textures load
+PASS: bush obstacle texture loads
+PASS: apple art renders at 2x native resolution
+PASS: wide mirrored landscape loop loads
+PASS: scroll starts at zero and matches accelerating run
+PASS: scroll matches capped runner speed
+PASS: scroll wraps at exact source width
+PASS: distant landscape moves slower than ground
+PASS: Journal shows global minigame records
+PASS: desktop debug retains accelerated clock
+PASS: snack catcher bounded at left wall
+PASS: snack catcher bounded at right wall
+PASS: catch scores, missed snack does not end game
+PASS: snack ends after 30 seconds
+PASS: jump lifts Buddy
+PASS: midair jumping blocked
+PASS: clearing an obstacle scores once
+PASS: Buddy lands after jump
+PASS: collision ends hop round
+PASS: button actions persist immediately
+PASS: all UI elements fit base viewport
+RESULT: 131/131 passed
+RELEASE UI SUITE
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS: release UI omits developer clock buttons
+PASS: release mode restores real local clock
+PASS: release mode blocks time advancement
+PASS: release footer displays saved personal bests
+PASS: release mode restores existing mute setting
+PASS: release controls fit portrait viewport
+RESULT: 6/6 passed
+PASS: mirror seam and wrap edges pixel-identical; composited previews checked. Live Godot motion still requires player visual approval.
+Android export not repeated.

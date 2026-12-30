@@ -1,0 +1,39 @@
+# Godot caches and generated Android build
+.godot/
+.import/
+.mono/
+android/build/
+.gradle/
+__pycache__/
+*.pyc
+# Exports
+/build/
+/builds/
+/export/
+/exports/
+*.apk
+*.aab
+*.idsig
+*.pck
+*.exe
+*.ipa
+# Local credentials and signing material
+export_credentials.cfg
+.env
+.env.*
+local.properties
+key.properties
+keystore.properties
+gradle.properties
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+*.pfx
+*.pk8
+credentials*.json
+secrets.*
+google-services.json
+.DS_Store
+Thumbs.db
