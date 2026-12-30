@@ -103,11 +103,11 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 	bumble_display.clear()
 	variant = new_variant
 	if not species.is_empty():
-		for key in (Art.BUMBLE_POSES if species == "Bumble" else Art.POSES):
+		for key in (Art.BUMBLE_POSES if Art.uses_animation_set(species) else Art.POSES):
 			var tex: Texture2D = Art.sprite(species,variant,growth,key)
 			frames[key] = tex
 			mirrored_frames[key] = Art.sprite(species,variant,growth,key,true)
-			if species == "Bumble" and key not in ["catch_ready", "catch_success", "catch_miss", "hop"]:
+			if Art.uses_animation_set(species) and key not in ["catch_ready", "catch_success", "catch_miss", "hop"]:
 				Art.cache_pair(bumble_display, key, tex, 96)
 	if changed_species:
 		anim_left = 0
@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func buddy_draw_rect(pos: Vector2, jump: float, scale_factor: float) -> Rect2:
-	if species == "Bumble":
+	if Art.uses_animation_set(species):
 		# Scale the source foot anchor (32,62) together with its 64px canvas.
 		var feet := ((pos - Vector2(0, jump)) * scale_factor).round()
 		return Rect2(feet - Vector2(48, 93), Vector2(96, 96))
@@ -185,13 +185,13 @@ func _draw() -> void:
 	var pos := buddy_pos.round()
 	var frame := "idle"
 	var jump := 0.0
-	var bumble := species == "Bumble"
-	if bumble:
+	var animated := Art.uses_animation_set(species)
+	if animated:
 		# Snap once in display pixels so the shadow follows one-pixel steps.
 		pos = (buddy_pos * scale_factor).round() / scale_factor
 	if anim_left > 0:
-		frame = Art.eat_pose(2.5 - anim_left) if bumble and anim == "eat" else anim
-		if bumble and anim == "happy":
+		frame = Art.eat_pose(2.5 - anim_left) if animated and anim == "eat" else anim
+		if animated and anim == "happy":
 			# Start and finish grounded, independent of the idle clock.
 			jump = absf(sin((2.5 - anim_left) * TAU * 2.0)) * 5.0
 		elif anim == "happy":
@@ -201,31 +201,31 @@ func _draw() -> void:
 	else:
 		if bond_hearts <= 1:
 			frame = "side" if fmod(clock, 5.0) < 1.0 else "back"
-		elif species == "Liger" and fmod(clock, 7.0) < 1.0:
+		elif species == "Liger" and buddy_pos.distance_to(target) <= 1.0 and fmod(clock, 7.0) < 1.0:
 			frame = "side"
 		elif bond_hearts == 2 and fmod(clock, 4.0) < 1.5:
 			frame = "side"
-		elif bumble and buddy_pos.distance_to(target) > 1.0:
+		elif animated and buddy_pos.distance_to(target) > 1.0:
 			frame = Art.run_pose(clock)
-		elif bumble and absf(fmod(clock, 4.92) - 2.46) < 0.06:
+		elif animated and absf(fmod(clock, 4.92) - 2.46) < 0.06:
 			frame = "blink"
-		elif not bumble and fmod(clock, 3.8) < 0.15:
+		elif not animated and fmod(clock, 3.8) < 0.15:
 			frame = "blink"
-		if not bumble and buddy_pos.distance_to(target) > 1.0 and bond_hearts > 1:
+		if not animated and buddy_pos.distance_to(target) > 1.0 and bond_hearts > 1:
 			jump = absf(sin(clock * 10.0)) * 2.0
 	# Shadow and sprite share one center anchor; mirrored frames use the same
 	# positive rectangle rather than negative-width drawing offsets.
 	var shadow_width := 19 if growth == "Small" else (24 if growth == "Medium" else 29)
-	if bumble:
+	if animated:
 		shadow_width += 6
 	draw_rect(Rect2((pos + Vector2(-shadow_width / 2.0, -1)) * scale_factor, Vector2(shadow_width, 3) * scale_factor), Color("#55494a66"))
 	draw_rect(Rect2((pos + Vector2(-shadow_width / 2.0 + 3, 2)) * scale_factor, Vector2(shadow_width - 6, 1) * scale_factor), Color("#55494a66"))
 	var texture: Texture2D = mirrored_frames[frame] if flipped else frames[frame]
-	if bumble:
+	if animated:
 		texture = bumble_display[frame + ("_left" if flipped else "")]
 	draw_texture_rect(texture, buddy_draw_rect(pos,jump,scale_factor), false, light)
 	if night and anim_left <= 0:
-		var z := Vector2(38, 80 if bumble else 87)
+		var z := Vector2(38, 80 if animated else 87)
 		z.y -= floorf(fmod(clock, 2.0) * 3.0)
 		for i in range(2):
 			var q := z + Vector2(i*5,-i*5)

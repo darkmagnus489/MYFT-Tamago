@@ -360,7 +360,7 @@ func run() -> void:
 			for stage in ["Small","Medium","Adult"]:
 				for pose in Art.POSES:
 					var tex: Texture2D = Art.sprite(sp,v,stage,pose)
-					if tex != null and tex.get_size() == (Vector2(64,64) if sp == "Bumble" else Vector2(32,32)):
+					if tex != null and tex.get_size() == (Vector2(64,64) if sp in ["Bumble", "Liger"] else Vector2(32,32)):
 						loaded_count += 1
 						if pose == "idle":
 							unique_art[tex.get_image().get_data().hex_encode()] = true

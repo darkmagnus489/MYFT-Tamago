@@ -1,7 +1,7 @@
 extends RefCounted
 const PALETTES := {
 	"Bumble": ["Honey", "Snow", "Cocoa"],
-	"Liger": ["Amber", "Frost", "Dusk"],
+	"Liger": ["Golden", "Frost", "Twilight"],
 	"Dino": ["Leaf", "Ember", "Tide"]
 }
 const POSES := ["idle", "blink", "happy", "side", "back", "eat", "sleep"]
@@ -9,6 +9,9 @@ const POSES := ["idle", "blink", "happy", "side", "back", "eat", "sleep"]
 const RUN := ["run_contact", "run_stride", "run", "run_stride"]
 const BUMBLE_POSES := POSES + ["hop", "catch_ready", "catch_success", "catch_miss",
 	"run", "run_contact", "run_stride", "eat_bite", "eat_chew"]
+
+static func uses_animation_set(species: String) -> bool:
+	return species in ["Bumble", "Liger"]
 
 # Resample once at stage changes. Drawing 1:1 avoids shifting nearest
 # samples when fractional texture coordinates fall on a texel boundary.

@@ -48,10 +48,13 @@ func refresh_stage() -> void:
 		if stage == shown_stage:
 			return
 		shown_stage = stage
-		if sp == "Bumble":
+		if Art.uses_animation_set(sp):
 			for pose in ["run_contact", "run_stride", "run", "hop", "catch_ready", "catch_success", "catch_miss"]:
 				var source := Art.sprite(sp, host.state.life.variant, stage, pose)
-				Art.cache_pair(bumble_frames, pose, source, 48)
+				# Adult Liger spans 56 source pixels. Keep it inside the
+				# field at both 20px limits without shifting the player.
+				var pixels := 46 if sp == "Liger" and pose.begins_with("catch_") else 48
+				Art.cache_pair(bumble_frames, pose, source, pixels)
 		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
 		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")
 		buddy_name = host.state.life.display_name()
@@ -338,5 +341,6 @@ func _draw() -> void:
 		# supply that lift instead of adding a five-pixel pop at takeoff.
 		if pose == "hop":
 			p.y += 5.0
-		# A 48px canvas keeps visible art inside the 20px edge margin.
-		draw_texture_rect(bumble_frames[key], Rect2(p.round() - Vector2(24, 47), Vector2(48, 48)), false)
+		var frame: Texture2D = bumble_frames[key]
+		var anchor := Vector2(frame.get_width() * 0.5, frame.get_height() - 1)
+		draw_texture(frame, p.round() - anchor)
