@@ -11,7 +11,7 @@ const BUMBLE_POSES := POSES + ["hop", "catch_ready", "catch_success", "catch_mis
 	"run", "run_contact", "run_stride", "eat_bite", "eat_chew"]
 
 static func uses_animation_set(species: String) -> bool:
-	return species in ["Bumble", "Liger"]
+	return species in ["Bumble", "Liger", "Dino"]
 
 # Resample once at stage changes. Drawing 1:1 avoids shifting nearest
 # samples when fractional texture coordinates fall on a texel boundary.

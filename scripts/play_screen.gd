@@ -51,9 +51,13 @@ func refresh_stage() -> void:
 		if Art.uses_animation_set(sp):
 			for pose in ["run_contact", "run_stride", "run", "hop", "catch_ready", "catch_success", "catch_miss"]:
 				var source := Art.sprite(sp, host.state.life.variant, stage, pose)
-				# Adult Liger spans 56 source pixels. Keep it inside the
-				# field at both 20px limits without shifting the player.
-				var pixels := 46 if sp == "Liger" and pose.begins_with("catch_") else 48
+				# Keep wide tails inside the 20px margin at both edges.
+				var pixels := 48
+				if pose.begins_with("catch_"):
+					if sp == "Dino":
+						pixels = 44
+					elif sp == "Liger":
+						pixels = 46
 				Art.cache_pair(bumble_frames, pose, source, pixels)
 		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
 		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")

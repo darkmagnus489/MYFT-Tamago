@@ -1,0 +1,704 @@
+{
+  "small": {
+    "nominal_idle_art_height": 35,
+    "source_scale": 0.1724137931034483,
+    "poses": {
+      "idle": {
+        "source_rect": [
+          65,
+          73,
+          212,
+          203
+        ],
+        "placed_rect": [
+          13,
+          27,
+          37,
+          35
+        ]
+      },
+      "blink": {
+        "source_rect": [
+          367,
+          73,
+          214,
+          203
+        ],
+        "placed_rect": [
+          13,
+          27,
+          37,
+          35
+        ]
+      },
+      "happy": {
+        "source_rect": [
+          651,
+          72,
+          206,
+          204
+        ],
+        "placed_rect": [
+          14,
+          27,
+          36,
+          35
+        ]
+      },
+      "eat": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          135,
+          105,
+          178,
+          176
+        ],
+        "placed_rect": [
+          14,
+          27,
+          35,
+          35
+        ]
+      },
+      "sleep": {
+        "source_rect": [
+          62,
+          436,
+          221,
+          151
+        ],
+        "placed_rect": [
+          13,
+          36,
+          38,
+          26
+        ]
+      },
+      "back": {
+        "source_rect": [
+          394,
+          367,
+          149,
+          218
+        ],
+        "placed_rect": [
+          19,
+          24,
+          26,
+          38
+        ]
+      },
+      "side": {
+        "source_rect": [
+          656,
+          368,
+          216,
+          215
+        ],
+        "placed_rect": [
+          13,
+          25,
+          37,
+          37
+        ]
+      },
+      "hop": {
+        "source_rect": [
+          969,
+          360,
+          213,
+          207
+        ],
+        "placed_rect": [
+          13,
+          19,
+          37,
+          36
+        ]
+      },
+      "catch_ready": {
+        "source_rect": [
+          63,
+          720,
+          210,
+          156
+        ],
+        "placed_rect": [
+          14,
+          35,
+          36,
+          27
+        ]
+      },
+      "catch_success": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          468,
+          105,
+          172,
+          176
+        ],
+        "placed_rect": [
+          15,
+          27,
+          34,
+          35
+        ]
+      },
+      "catch_miss": {
+        "source_rect": [
+          640,
+          699,
+          212,
+          176
+        ],
+        "placed_rect": [
+          13,
+          32,
+          37,
+          30
+        ]
+      },
+      "run": {
+        "source_rect": [
+          953,
+          662,
+          233,
+          203
+        ],
+        "placed_rect": [
+          12,
+          24,
+          40,
+          35
+        ]
+      },
+      "run_contact": {
+        "source_rect": [
+          63,
+          959,
+          226,
+          205
+        ],
+        "placed_rect": [
+          12,
+          27,
+          39,
+          35
+        ]
+      },
+      "run_stride": {
+        "source_rect": [
+          355,
+          961,
+          237,
+          196
+        ],
+        "placed_rect": [
+          11,
+          25,
+          41,
+          34
+        ]
+      },
+      "eat_bite": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          797,
+          105,
+          171,
+          176
+        ],
+        "placed_rect": [
+          15,
+          27,
+          34,
+          35
+        ]
+      },
+      "eat_chew": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          1130,
+          106,
+          173,
+          175
+        ],
+        "placed_rect": [
+          15,
+          27,
+          34,
+          35
+        ]
+      }
+    }
+  },
+  "medium": {
+    "nominal_idle_art_height": 42,
+    "source_scale": 0.18340611353711792,
+    "poses": {
+      "idle": {
+        "source_rect": [
+          32,
+          44,
+          244,
+          229
+        ],
+        "placed_rect": [
+          9,
+          20,
+          45,
+          42
+        ]
+      },
+      "blink": {
+        "source_rect": [
+          347,
+          44,
+          244,
+          229
+        ],
+        "placed_rect": [
+          9,
+          20,
+          45,
+          42
+        ]
+      },
+      "happy": {
+        "source_rect": [
+          660,
+          44,
+          246,
+          229
+        ],
+        "placed_rect": [
+          9,
+          20,
+          45,
+          42
+        ]
+      },
+      "eat": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          108,
+          382,
+          224,
+          223
+        ],
+        "placed_rect": [
+          11,
+          20,
+          42,
+          42
+        ]
+      },
+      "sleep": {
+        "source_rect": [
+          25,
+          430,
+          257,
+          168
+        ],
+        "placed_rect": [
+          8,
+          31,
+          47,
+          31
+        ]
+      },
+      "back": {
+        "source_rect": [
+          386,
+          345,
+          170,
+          248
+        ],
+        "placed_rect": [
+          16,
+          17,
+          31,
+          45
+        ]
+      },
+      "side": {
+        "source_rect": [
+          653,
+          351,
+          259,
+          232
+        ],
+        "placed_rect": [
+          8,
+          19,
+          48,
+          43
+        ]
+      },
+      "hop": {
+        "source_rect": [
+          973,
+          334,
+          249,
+          234
+        ],
+        "placed_rect": [
+          9,
+          12,
+          46,
+          43
+        ]
+      },
+      "catch_ready": {
+        "source_rect": [
+          25,
+          709,
+          249,
+          189
+        ],
+        "placed_rect": [
+          9,
+          27,
+          46,
+          35
+        ]
+      },
+      "catch_success": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          441,
+          379,
+          227,
+          226
+        ],
+        "placed_rect": [
+          10,
+          19,
+          43,
+          43
+        ]
+      },
+      "catch_miss": {
+        "source_rect": [
+          644,
+          679,
+          245,
+          220
+        ],
+        "placed_rect": [
+          9,
+          22,
+          45,
+          40
+        ]
+      },
+      "run": {
+        "source_rect": [
+          959,
+          660,
+          270,
+          216
+        ],
+        "placed_rect": [
+          7,
+          19,
+          50,
+          40
+        ]
+      },
+      "run_contact": {
+        "source_rect": [
+          25,
+          986,
+          262,
+          226
+        ],
+        "placed_rect": [
+          8,
+          21,
+          48,
+          41
+        ]
+      },
+      "run_stride": {
+        "source_rect": [
+          330,
+          986,
+          271,
+          210
+        ],
+        "placed_rect": [
+          7,
+          20,
+          50,
+          39
+        ]
+      },
+      "eat_bite": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          770,
+          381,
+          229,
+          223
+        ],
+        "placed_rect": [
+          10,
+          20,
+          43,
+          42
+        ]
+      },
+      "eat_chew": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          1104,
+          379,
+          233,
+          226
+        ],
+        "placed_rect": [
+          10,
+          19,
+          44,
+          43
+        ]
+      }
+    }
+  },
+  "adult": {
+    "nominal_idle_art_height": 50,
+    "source_scale": 0.2127659574468085,
+    "poses": {
+      "idle": {
+        "source_rect": [
+          33,
+          40,
+          254,
+          234
+        ],
+        "placed_rect": [
+          5,
+          12,
+          54,
+          50
+        ]
+      },
+      "blink": {
+        "source_rect": [
+          351,
+          40,
+          252,
+          234
+        ],
+        "placed_rect": [
+          5,
+          12,
+          54,
+          50
+        ]
+      },
+      "happy": {
+        "source_rect": [
+          666,
+          40,
+          247,
+          234
+        ],
+        "placed_rect": [
+          5,
+          12,
+          53,
+          50
+        ]
+      },
+      "eat": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          75,
+          689,
+          284,
+          285
+        ],
+        "placed_rect": [
+          7,
+          12,
+          50,
+          50
+        ]
+      },
+      "sleep": {
+        "source_rect": [
+          24,
+          403,
+          258,
+          179
+        ],
+        "placed_rect": [
+          4,
+          24,
+          55,
+          38
+        ]
+      },
+      "back": {
+        "source_rect": [
+          383,
+          339,
+          179,
+          246
+        ],
+        "placed_rect": [
+          13,
+          10,
+          38,
+          52
+        ]
+      },
+      "side": {
+        "source_rect": [
+          658,
+          350,
+          263,
+          232
+        ],
+        "placed_rect": [
+          4,
+          13,
+          56,
+          49
+        ]
+      },
+      "hop": {
+        "source_rect": [
+          976,
+          334,
+          262,
+          229
+        ],
+        "placed_rect": [
+          4,
+          6,
+          56,
+          49
+        ]
+      },
+      "catch_ready": {
+        "source_rect": [
+          23,
+          698,
+          269,
+          197
+        ],
+        "placed_rect": [
+          3,
+          20,
+          57,
+          42
+        ]
+      },
+      "catch_success": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          415,
+          686,
+          280,
+          288
+        ],
+        "placed_rect": [
+          7,
+          11,
+          49,
+          51
+        ]
+      },
+      "catch_miss": {
+        "source_rect": [
+          655,
+          681,
+          239,
+          210
+        ],
+        "placed_rect": [
+          6,
+          17,
+          51,
+          45
+        ]
+      },
+      "run": {
+        "source_rect": [
+          968,
+          657,
+          282,
+          207
+        ],
+        "placed_rect": [
+          2,
+          15,
+          60,
+          44
+        ]
+      },
+      "run_contact": {
+        "source_rect": [
+          22,
+          979,
+          270,
+          223
+        ],
+        "placed_rect": [
+          3,
+          15,
+          57,
+          47
+        ]
+      },
+      "run_stride": {
+        "source_rect": [
+          339,
+          983,
+          279,
+          195
+        ],
+        "placed_rect": [
+          2,
+          18,
+          59,
+          41
+        ]
+      },
+      "eat_bite": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          753,
+          686,
+          280,
+          288
+        ],
+        "placed_rect": [
+          7,
+          11,
+          49,
+          51
+        ]
+      },
+      "eat_chew": {
+        "source": "leaf_food_correction_atlas.png",
+        "source_rect": [
+          1090,
+          686,
+          283,
+          288
+        ],
+        "placed_rect": [
+          7,
+          11,
+          50,
+          51
+        ]
+      }
+    }
+  }
+}

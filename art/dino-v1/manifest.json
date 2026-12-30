@@ -1,0 +1,219 @@
+{
+  "format_version": 2,
+  "character": "Dino",
+  "stages": {
+    "small": {
+      "display": "Baby",
+      "nominal_idle_art_height": 35
+    },
+    "medium": {
+      "display": "Adolescent",
+      "nominal_idle_art_height": 42
+    },
+    "adult": {
+      "display": "Adult",
+      "nominal_idle_art_height": 50
+    }
+  },
+  "variants": {
+    "0": "leaf",
+    "1": "ember",
+    "2": "tide"
+  },
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "atlas": {
+    "width": 256,
+    "height": 256,
+    "columns": 4,
+    "rows": 4
+  },
+  "nominal_anchor": {
+    "x": 32,
+    "y": 62
+  },
+  "pose_cells": {
+    "idle": {
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "blink": {
+      "x": 64,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "happy": {
+      "x": 128,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "eat": {
+      "x": 192,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "sleep": {
+      "x": 0,
+      "y": 64,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "back": {
+      "x": 64,
+      "y": 64,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "side": {
+      "x": 128,
+      "y": 64,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "hop": {
+      "x": 192,
+      "y": 64,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": -7
+    },
+    "catch_ready": {
+      "x": 0,
+      "y": 128,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "catch_success": {
+      "x": 64,
+      "y": 128,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "catch_miss": {
+      "x": 128,
+      "y": 128,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "run": {
+      "x": 192,
+      "y": 128,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": -3
+    },
+    "run_contact": {
+      "x": 0,
+      "y": 192,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "run_stride": {
+      "x": 64,
+      "y": 192,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": -3
+    },
+    "eat_bite": {
+      "x": 128,
+      "y": 192,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    },
+    "eat_chew": {
+      "x": 192,
+      "y": 192,
+      "w": 64,
+      "h": 64,
+      "visual_y_offset": 0
+    }
+  },
+  "directions": {
+    "right": "unsuffixed",
+    "left": "_left"
+  },
+  "animation_suggestions": {
+    "idle_blink": {
+      "frames": [
+        "idle",
+        "blink",
+        "idle"
+      ],
+      "durations_ms": [
+        2400,
+        120,
+        2400
+      ],
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        "run_contact",
+        "run_stride",
+        "run",
+        "run_stride"
+      ],
+      "durations_ms": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "loop": true
+    },
+    "eat": {
+      "frames": [
+        "eat",
+        "eat_bite",
+        "eat_chew",
+        "eat_bite"
+      ],
+      "durations_ms": [
+        180,
+        180,
+        200,
+        180
+      ],
+      "loop": true
+    },
+    "hop": {
+      "frames": [
+        "catch_ready",
+        "hop",
+        "run_contact"
+      ],
+      "durations_ms": [
+        100,
+        200,
+        100
+      ],
+      "loop": false
+    },
+    "snack_catch": {
+      "ready": "catch_ready",
+      "success": "catch_success",
+      "miss": "catch_miss"
+    }
+  },
+  "notes": "Compatible pose names, 64x64 canvas, atlas cells and nominal anchors with Bumble and Liger. Leaf source art includes twelve anatomically corrected seated snack poses. Ember and Tide are aligned palette swaps. The existing timers, collisions, physics, scoring and saves remain authoritative. Animation timing and movement anatomy need independent live review."
+}
