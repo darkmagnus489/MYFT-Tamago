@@ -70,24 +70,100 @@ func setup_door() -> void:
 	resized.connect(layout_door)
 	layout_door()
 
+# Offsets in native artwork pixels. Keep the play space and animation clocks
+# independent of how much room is visible above the toolbar or a sheet.
+const BOWL_FEET := Vector2(116, 115)
+var rug_drop := 0.0
+var bed_drop := 0.0
+var bowl_drop := 0.0
+var window_lift := 0.0
+
+func care_anchor(base: Vector2) -> Vector2:
+	var drop := bed_drop if base == BED_FEET else bowl_drop
+	return base + Vector2.DOWN * (drop - rug_drop) * 160.0 / CANVAS.x
+
+func layout_depth(free_floor: float) -> void:
+	var old_bed := care_anchor(BED_FEET)
+	var old_bowl := care_anchor(BOWL_FEET)
+	var previous_depth := maxf(old_bed.y, old_bowl.y)
+	var pixels := free_floor * CANVAS.y / size.y
+	window_lift = roundf(minf(upper * 0.45, 51))
+	rug_drop = roundf(pixels * 0.09)
+	bed_drop = roundf(pixels * 0.67)
+	# The bowl is painted into the last rows of floorboards. Move these
+	# intact, inserting complete planks at the horizontal seam above them.
+	bowl_drop = floorf(pixels * 0.65 / 53) * 53
+	var remainder := pixels * 0.65 - bowl_drop
+	if remainder >= 36:
+		bowl_drop += 36
+	elif remainder >= 16:
+		bowl_drop += 16
+
+	# Keep resting and eating poses attached across panel changes. A Buddy
+	# walking back from the foreground retains its progress toward the rug.
+	if buddy_pos == old_bed or buddy_pos == old_bowl:
+		var moved := care_anchor(BED_FEET if buddy_pos == old_bed else BOWL_FEET)
+		if target == buddy_pos:
+			target = moved
+		buddy_pos = moved
+	elif buddy_pos.y > 114 and previous_depth > 114:
+		var depth := maxf(care_anchor(BED_FEET).y, care_anchor(BOWL_FEET).y)
+		buddy_pos.y = lerpf(114,depth,inverse_lerp(114,previous_depth,buddy_pos.y))
+
+func floor_light(light: Color) -> Color:
+	# Match the warm wood without repeating the sunny layer's light shafts.
+	return Color(1.16,1.15,0.94) if foreground() == SUNNY else light
+
+func floorboards(y: float, length: float, light: Color) -> void:
+	# The left 256px contain only floor. Offset successive runs so the
+	# board ends do not form columns.
+	var tint := floor_light(light)
+	var row := 0
+	while length > 0:
+		var h := minf(53, length)
+		var x := 0
+		var source := (row * 83 + 36) % 256
+		while x < 336:
+			var w := mini(256 - source, 336 - x)
+			draw_texture_rect_region(NEUTRAL, Rect2(x,y,w,h), Rect2(source,222,w,h),tint)
+			x += w
+			source = 0
+		y += h
+		length -= h
+		row += 1
+
 func draw_interior(light: Color) -> void:
-	if upper > 0:
-		draw_texture_rect_region(foreground(), Rect2(0,-upper,size.x,upper),Rect2(0,0,336,1),light)
-	var offset := 0.0
-	while offset < lower:
-		var h := minf(48, lower-offset)
-		draw_texture_rect_region(NEUTRAL, Rect2(0,size.y+offset,size.x,h),Rect2(0,174,336,h),light)
-		offset += h
 	draw_set_transform(Vector2.ZERO, 0, size / CANVAS)
-	draw_texture(WINDOWS[environment()], Vector2(146,36))
-	draw_texture(foreground(), Vector2.ZERO, light)
-	# The supplied foregrounds differ around the curtains. Both have the
-	# identical binary aperture, so this preserves the scenery underneath.
+	var above := upper * CANVAS.y / size.y
+	if above > 0:
+		draw_texture_rect_region(foreground(), Rect2(0,-above,336,above),Rect2(0,0,336,1),light)
+		# Continue the wallpaper's small motifs along the original stripes.
+		var y := -31
+		while y - 6 > -above:
+			for x in [67, 120, 171, 222, 273, 325]:
+				draw_texture_rect_region(foreground(), Rect2(x-4,y-5,9,11),Rect2(x-4,6,9,11),light)
+			y -= 42
+	# Split at the plain wallpaper either side of the fixed window frame.
+	for strip in [Rect2(0,0,113,125), Rect2(243,0,93,125), Rect2(0,125,336,97)]:
+		draw_texture_rect_region(foreground(),strip,strip,light)
+	var frame := Rect2(113,0,130,122)
+	draw_texture(WINDOWS[environment()],Vector2(146,36-window_lift))
+	draw_texture_rect_region(foreground(),Rect2(113,-window_lift,130,122),frame,light)
 	if foreground() == NEUTRAL:
-		var frame := Rect2(114, 20, 128, 95)
-		draw_texture_rect_region(SUNNY, frame, frame, light)
-	draw_texture(rug, Vector2(69,158), light)
-	draw_texture(bed, Vector2(4,205), light)
+		var trim := Rect2(114,20,128,95)
+		draw_texture_rect_region(SUNNY,Rect2(trim.position-Vector2(0,window_lift),trim.size),trim,light)
+	draw_texture_rect_region(foreground(),Rect2(113,122-window_lift,130,3+window_lift),Rect2(113,122,130,1),light)
+	floorboards(222,bowl_drop,light)
+	var bowl_strip := Rect2(0,222,336,58)
+	if bowl_drop > 0:
+		# Keep the bowl and its shadow in their original palette.
+		draw_texture_rect_region(NEUTRAL,Rect2(0,222+bowl_drop,260,58),Rect2(0,222,260,58),floor_light(light))
+		draw_texture_rect_region(foreground(),Rect2(260,222+bowl_drop,76,58),Rect2(260,222,76,58),light)
+	else:
+		draw_texture_rect_region(foreground(),bowl_strip,bowl_strip,light)
+	floorboards(280+bowl_drop,lower * CANVAS.y / size.y - bowl_drop,light)
+	draw_texture(rug, Vector2(69,158+rug_drop), light)
+	draw_texture(bed, Vector2(4,205+bed_drop), light)
 	if door.visible:
 		var cue := Color("#fff4bc")
 		cue.a = 1.0 if door.is_hovered() or door.button_pressed else 0.62
@@ -120,7 +196,7 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 				Art.cache_pair(bumble_display, key, tex, 96)
 	if changed_species:
 		anim_left = 0
-		buddy_pos = BED_FEET if night else CENTER
+		buddy_pos = care_anchor(BED_FEET) if night else CENTER
 		target = buddy_pos
 	queue_redraw()
 
@@ -129,7 +205,7 @@ func set_night(value: bool) -> void:
 		return
 	night = value
 	if anim_left <= 0.0:
-		buddy_pos = BED_FEET if night else CENTER
+		buddy_pos = care_anchor(BED_FEET) if night else CENTER
 		target = buddy_pos
 		flipped = false
 	queue_redraw()
@@ -139,11 +215,11 @@ func react(kind: String) -> void:
 	match kind:
 		"food":
 			anim = "eat"
-			buddy_pos = Vector2(116, 115)
+			buddy_pos = care_anchor(BOWL_FEET)
 			flipped = false
 		"rest":
 			anim = "sleep"
-			buddy_pos = BED_FEET
+			buddy_pos = care_anchor(BED_FEET)
 		"clean":
 			anim = "side" if species == "Bumble" and rng.randf() < 0.45 else "happy"
 		"play":
@@ -159,7 +235,7 @@ func _process(delta: float) -> void:
 	if anim_left > 0:
 		anim_left -= delta
 	elif night:
-		buddy_pos = BED_FEET
+		buddy_pos = care_anchor(BED_FEET)
 		target = buddy_pos
 		flipped = false
 	else:
@@ -184,6 +260,7 @@ func _draw() -> void:
 	var light := Color(0.60, 0.63, 0.79) if environment().ends_with("_night") else Color.WHITE
 	draw_interior(light)
 	var scale_factor := size.x / 160.0
+	draw_set_transform(Vector2(0,roundf(rug_drop * size.y / CANVAS.y)),0)
 	# A few washable little messes appear when cleanliness gets low.
 	if cleanliness < 45:
 		for v in [Vector2(57, 110), Vector2(108, 122), Vector2(80, 87)]:
@@ -234,7 +311,7 @@ func _draw() -> void:
 		texture = bumble_display[frame + ("_left" if flipped else "")]
 	draw_texture_rect(texture, buddy_draw_rect(pos,jump,scale_factor), false, light)
 	if night and anim_left <= 0:
-		var z := Vector2(38, 80 if animated else 87)
+		var z := Vector2(38, 80 if animated else 87) + pos - BED_FEET
 		z.y -= floorf(fmod(clock, 2.0) * 3.0)
 		for i in range(2):
 			var q := z + Vector2(i*5,-i*5)

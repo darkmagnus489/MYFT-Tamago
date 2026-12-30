@@ -153,10 +153,11 @@ func layout_room() -> void:
 	var factor := minf(area.size.x/320, minf(height,available/0.9)/room.size.y)
 	room.scale = Vector2.ONE * factor
 	var extra: float = height - room.size.y * factor
-	var above := roundf(maxf(0, available - room.size.y * factor) * 0.52)
+	var above := roundf(maxf(0, available - room.size.y * factor) * 0.37)
 	room.position = Vector2(mid - 160*factor, start+103+above)
 	room.upper = above/factor
 	room.lower = (extra-above)/factor
+	room.layout_depth(maxf(0,available - room.size.y * factor - above) / factor)
 	room.queue_redraw()
 	hatch_button.position = Vector2(mid-78, end-149)
 	for screen in [active_journal, active_play]:

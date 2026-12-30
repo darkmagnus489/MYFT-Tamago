@@ -63,6 +63,30 @@ func run() -> void:
 		check((room.foreground() == room.SUNNY) == (mode == "clear_day"), mode + " lighting")
 	main._unhandled_key_input(key)
 	check(room.preview.is_empty(), "return to automatic scenery")
+	# Exercise responsive anchors without advancing care or changing a save.
+	room.set_process(false)
+	var old_size: Vector2 = main.size
+	for height in [640,800,880]:
+		main.size = Vector2(360,height)
+		main.layout_room()
+		var boundary: float = room.position.y + 143 * room.scale.y * room.size.y / 280
+		if height == 800:
+			check(absf(boundary - 369) < 2, "tall floor starts 45px higher")
+		check(room.window_lift > 0 and room.window_lift < room.upper, "raised window clears HUD %d" % height)
+		check(room.bed_drop > room.rug_drop and room.bowl_drop > room.rug_drop, "foreground separated %d" % height)
+		var door_rect: Rect2 = room.door.get_global_rect()
+		check(door_rect.position.y > main.header.get_global_rect().end.y and door_rect.end.y < boundary + 10, "door aligned %d" % height)
+		for kind in ["rest","food"]:
+			room.react(kind)
+			var anchor: Vector2 = room.BED_FEET if kind == "rest" else room.BOWL_FEET
+			main.open_settings()
+			main.show_stats()
+			main.sheet.select(1)
+			var feet: Vector2 = room.get_global_transform() * (room.buddy_pos * 2 + Vector2.DOWN * room.rug_drop * room.size.y / 280)
+			check(feet.y < main.sheet.surface.position.y and room.buddy_pos == room.care_anchor(anchor), "%s visible above records %d" % [kind,height])
+			main.close_sheet()
+			check(room.buddy_pos == room.care_anchor(anchor) and room.target == room.buddy_pos, "%s returns with prop %d" % [kind,height])
+	main.size = old_size
 	main.sfx.stop_all()
 	main.queue_free()
 	await process_frame
