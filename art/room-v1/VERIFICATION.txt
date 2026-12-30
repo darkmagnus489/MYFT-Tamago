@@ -1,0 +1,1 @@
+PASS: 2 matched RGBA room foregrounds; 2650 aperture pixels in both; 7 opaque exact-size views; exact original day reconstruction; 2 independent alpha decor textures.

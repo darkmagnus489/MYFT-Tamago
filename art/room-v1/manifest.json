@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "canvas": {"width": 336, "height": 280, "pixel_filter": "nearest"},
+  "coordinate_system": "Native artwork pixels; origin top-left. Convert these to the current room viewport without changing movement or collision rules.",
+  "draw_order": ["outdoor_view", "room_foreground", "trophy_sprites", "rug_skin", "bed_skin", "buddy"],
+  "window": {
+    "position": {"x": 146, "y": 36}, "size": {"width": 64, "height": 60},
+    "default": "window_original_day.png",
+    "views": ["window_original_day.png", "window_clear_day.png", "window_clear_night.png", "window_rain_day.png", "window_rain_night.png", "window_snow_day.png", "window_snow_night.png"],
+    "notes": "A single continuous scenery image is rendered beneath the foreground window aperture. Curtains and wooden bars stay opaque. Static art only; no weather API."
+  },
+  "room_foregrounds": {
+    "sunny_day": "room_day_foreground.png",
+    "neutral_light": "room_neutral_foreground.png",
+    "suggested_lighting": {"sunny_day": "day foreground, no tint", "rain_or_snow_day": "neutral foreground, no tint", "night": "neutral foreground with optional cool dark modulation on indoor layers only, not the outdoor view"}
+  },
+  "decor_slots": {
+    "rug": {"default": "rug_default.png", "position": {"x": 69, "y": 158}, "size": {"width": 198, "height": 96}, "skin_id": "default_rose"},
+    "bed": {"default": "bed_default.png", "position": {"x": 4, "y": 205}, "size": {"width": 78, "height": 62}, "skin_id": "default_cream", "notes": "Complete bed-skin replacements preserve the same pet-bed silhouette and position; fabric or cushion changes are cosmetic."}
+  },
+  "door": {"suggested_hit_rect": {"x": 34, "y": 48, "width": 74, "height": 100}, "intended_future_action": "Open existing minigame selection; preserve Play control and gameplay until navigation is approved."},
+  "trophy_shelf": {
+    "suggested_anchor_positions": [{"x": 264, "y": 101}, {"x": 282, "y": 101}, {"x": 300, "y": 101}, {"x": 264, "y": 128}, {"x": 282, "y": 128}, {"x": 300, "y": 128}],
+    "anchor": "bottom center", "suggested_max_sprite_size": {"width": 14, "height": 18},
+    "notes": "Illustrative positions only; keep empty until a trophy design and award rules are approved."
+  }
+}

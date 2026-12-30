@@ -122,6 +122,7 @@ func _ready() -> void:
 	room.position = Vector2(20, 151)
 	room.size = Vector2(320, 264)
 	add_child(room)
+	room.exit_requested.connect(open_play)
 	panel(Vector2(12, 430), Vector2(336, 70), PAPER, Color("#94a48f"))
 	buddy_label = label_at("", Vector2(24, 436), Vector2(155, 24), 16)
 	buddy_label.clip_text = true
@@ -378,3 +379,11 @@ func _notification(what: int) -> void:
 			active_play.set_suspended(false)
 		refresh()
 		save_game()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if developer_clock and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:
+		var modes := [""] + Room.WINDOWS.keys()
+		room.preview = modes[(modes.find(room.preview) + 1) % modes.size()]
+		room.queue_redraw()
+		print("Room preview: ", room.preview if room.preview else "automatic")
+		get_viewport().set_input_as_handled()

@@ -1,11 +1,37 @@
 extends Control
 
-const ROOM = preload("res://assets/room.png")
+signal exit_requested
+
+const CANVAS := Vector2(336, 280)
+const DOOR := Rect2(34, 48, 74, 100)
+# Bottom centers in artwork pixels, 14x18 maximum per slot.
+const TROPHY_ANCHORS := [
+	Vector2(264,101), Vector2(282,101), Vector2(300,101),
+	Vector2(264,128), Vector2(282,128), Vector2(300,128)
+]
+const WINDOWS := {
+	"clear_day": preload("res://assets/room/window_clear_day.png"),
+	"clear_night": preload("res://assets/room/window_clear_night.png"),
+	"rain_day": preload("res://assets/room/window_rain_day.png"),
+	"rain_night": preload("res://assets/room/window_rain_night.png"),
+	"snow_day": preload("res://assets/room/window_snow_day.png"),
+	"snow_night": preload("res://assets/room/window_snow_night.png"),
+}
+const SUNNY = preload("res://assets/room/room_day_foreground.png")
+const NEUTRAL = preload("res://assets/room/room_neutral_foreground.png")
+# Buddy coordinates use the original 160x132 movement space.
+const BED_FEET := Vector2(22, 113)
+const CENTER := Vector2(80, 100)
+var rug: Texture2D = preload("res://assets/room/rug_default.png")
+var bed: Texture2D = preload("res://assets/room/bed_default.png")
+var door := Button.new()
+var preview := ""
+
 const Art = preload("res://scripts/buddy_art.gd")
 var bond_hearts := 3
 var cleanliness := 85.0
-var buddy_pos := Vector2(82, 98)
-var target := Vector2(82, 98)
+var buddy_pos := CENTER
+var target := CENTER
 var wander := 0.8
 var anim := ""
 var anim_left := 0.0
@@ -20,16 +46,59 @@ var mirrored_frames: Dictionary = {}
 var flipped := false
 var rng := RandomNumberGenerator.new()
 
+func environment() -> String:
+	return preview if preview != "" else ("clear_night" if night else "clear_day")
+
+func foreground() -> Texture2D:
+	return SUNNY if environment() == "clear_day" else NEUTRAL
+
+func layout_door() -> void:
+	door.position = (DOOR.position * size / CANVAS).round()
+	door.size = (DOOR.size * size / CANVAS).round()
+
+func setup_door() -> void:
+	door.flat = true
+	door.focus_mode = Control.FOCUS_NONE
+	door.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	door.visible = not species.is_empty()
+	for style in ["normal", "hover", "pressed", "hover_pressed"]:
+		door.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	door.pressed.connect(exit_requested.emit)
+	add_child(door)
+	resized.connect(layout_door)
+	layout_door()
+
+func draw_interior(light: Color) -> void:
+	draw_set_transform(Vector2.ZERO, 0, size / CANVAS)
+	draw_texture(WINDOWS[environment()], Vector2(146,36))
+	draw_texture(foreground(), Vector2.ZERO, light)
+	# The supplied foregrounds differ around the curtains. Both have the
+	# identical binary aperture, so this preserves the scenery underneath.
+	if foreground() == NEUTRAL:
+		var frame := Rect2(114, 20, 128, 95)
+		draw_texture_rect_region(SUNNY, frame, frame, light)
+	draw_texture(rug, Vector2(69,158), light)
+	draw_texture(bed, Vector2(4,205), light)
+	if door.visible:
+		var cue := Color("#fff4bc")
+		cue.a = 1.0 if door.is_hovered() or door.button_pressed else 0.62
+		var x := 72 if door.button_pressed else 69
+		for i in range(-3,4):
+			draw_rect(Rect2(x - abs(i)*2, 104 + i*2, 4, 2), cue)
+	draw_set_transform(Vector2.ZERO, 0)
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rng.randomize()
+	setup_door()
 
 func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) -> void:
 	if species == new_species and growth == new_growth and variant == new_variant:
 		return
 	var changed_species := species != new_species or variant != new_variant
 	species = new_species
+	door.visible = not species.is_empty()
 	growth = new_growth
 	bumble_display.clear()
 	variant = new_variant
@@ -42,7 +111,7 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 				Art.cache_pair(bumble_display, key, tex, 96)
 	if changed_species:
 		anim_left = 0
-		buddy_pos = Vector2(82,98)
+		buddy_pos = BED_FEET if night else CENTER
 		target = buddy_pos
 	queue_redraw()
 
@@ -50,8 +119,8 @@ func set_night(value: bool) -> void:
 	if night == value:
 		return
 	night = value
-	if night and anim_left <= 0.0:
-		buddy_pos = Vector2(30, 72)
+	if anim_left <= 0.0:
+		buddy_pos = BED_FEET if night else CENTER
 		target = buddy_pos
 		flipped = false
 	queue_redraw()
@@ -61,10 +130,11 @@ func react(kind: String) -> void:
 	match kind:
 		"food":
 			anim = "eat"
-			buddy_pos = Vector2(125, 106)
+			buddy_pos = Vector2(116, 115)
+			flipped = false
 		"rest":
 			anim = "sleep"
-			buddy_pos = Vector2(30, 72)
+			buddy_pos = BED_FEET
 		"clean":
 			anim = "side" if species == "Bumble" and rng.randf() < 0.45 else "happy"
 		"play":
@@ -80,14 +150,14 @@ func _process(delta: float) -> void:
 	if anim_left > 0:
 		anim_left -= delta
 	elif night:
-		buddy_pos = Vector2(30, 72)
+		buddy_pos = BED_FEET
 		target = buddy_pos
 		flipped = false
 	else:
 		wander -= delta
 		if wander <= 0:
 			wander = rng.randf_range(2.5, 5.5)
-			target = Vector2(rng.randf_range(29, 111), rng.randf_range(91, 118))
+			target = Vector2(rng.randf_range(53, 108), rng.randf_range(92, 114))
 		if bond_hearts > 1:
 			if absf(target.x - buddy_pos.x) > 0.3:
 				flipped = target.x < buddy_pos.x
@@ -102,16 +172,15 @@ func buddy_draw_rect(pos: Vector2, jump: float, scale_factor: float) -> Rect2:
 	return Rect2((pos + Vector2(-16, -31 - roundf(jump))) * scale_factor, Vector2(32,32) * scale_factor)
 
 func _draw() -> void:
-	draw_texture_rect(ROOM, Rect2(Vector2.ZERO, size), false)
+	var light := Color(0.60, 0.63, 0.79) if environment().ends_with("_night") else Color.WHITE
+	draw_interior(light)
 	var scale_factor := size.x / 160.0
 	# A few washable little messes appear when cleanliness gets low.
 	if cleanliness < 45:
-		for v in [Vector2(57, 110), Vector2(108, 122), Vector2(23, 105)]:
-			draw_rect(Rect2(v * scale_factor, Vector2(4, 2) * scale_factor), Color("#88634a"))
+		for v in [Vector2(57, 110), Vector2(108, 122), Vector2(80, 87)]:
+			draw_rect(Rect2(v * scale_factor, Vector2(4, 2) * scale_factor), Color("#88634a") * light)
 	if species.is_empty():
-		draw_texture_rect(preload("res://assets/egg.png"), Rect2(Vector2(68,73)*scale_factor, Vector2(24,26)*scale_factor), false)
-		if night:
-			draw_rect(Rect2(Vector2.ZERO,size), Color(0.10,0.15,0.32,0.25))
+		draw_texture_rect(preload("res://assets/egg.png"), Rect2(Vector2(68,73)*scale_factor, Vector2(24,26)*scale_factor), false, light)
 		return
 	var pos := buddy_pos.round()
 	var frame := "idle"
@@ -154,21 +223,13 @@ func _draw() -> void:
 	var texture: Texture2D = mirrored_frames[frame] if flipped else frames[frame]
 	if bumble:
 		texture = bumble_display[frame + ("_left" if flipped else "")]
-	draw_texture_rect(texture, buddy_draw_rect(pos,jump,scale_factor), false)
-	if night:
-		# Dim the entire room, then replace the window panes with night sky.
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.15, 0.32, 0.36))
-		for pane in [Rect2(65,9,14,13), Rect2(82,9,14,13), Rect2(65,25,14,12), Rect2(82,25,14,12)]:
-			draw_rect(Rect2(pane.position * scale_factor, pane.size * scale_factor), Color("#263b61"))
-		for star in [Vector2(69,12),Vector2(89,16),Vector2(74,31),Vector2(91,29)]:
-			draw_rect(Rect2(star * scale_factor, Vector2.ONE * scale_factor), Color("#f2e9c5"))
-		draw_rect(Rect2(Vector2(72,14)*scale_factor, Vector2(4,4)*scale_factor), Color("#e8d8a9"))
-		if anim_left <= 0:
-			var z := Vector2(39, 45 if bumble else 52)
-			z.y -= floorf(fmod(clock, 2.0) * 3.0)
-			for i in range(2):
-				var q := z + Vector2(i*5,-i*5)
-				draw_rect(Rect2(q*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
-				draw_rect(Rect2((q+Vector2(1,1))*scale_factor, Vector2(2,1)*scale_factor), Color("#e4e9db"))
-				draw_rect(Rect2((q+Vector2(0,2))*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
+	draw_texture_rect(texture, buddy_draw_rect(pos,jump,scale_factor), false, light)
+	if night and anim_left <= 0:
+		var z := Vector2(38, 80 if bumble else 87)
+		z.y -= floorf(fmod(clock, 2.0) * 3.0)
+		for i in range(2):
+			var q := z + Vector2(i*5,-i*5)
+			draw_rect(Rect2(q*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
+			draw_rect(Rect2((q+Vector2(1,1))*scale_factor, Vector2(2,1)*scale_factor), Color("#e4e9db"))
+			draw_rect(Rect2((q+Vector2(0,2))*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
 
