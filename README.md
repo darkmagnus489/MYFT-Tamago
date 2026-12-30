@@ -1,11 +1,12 @@
-# MYFT-Tamago — v0.6.3: Scrolling Run and Larger Snacks
-Playable prototype update • Godot 4 / GDScript • 2026-12-18
+# MYFT-Tamago — v0.6.4
+Save integrity, clock correction and interaction fixes • Godot 4.7.2 stable / GDScript
+
 
 Former working title: MYFT Pocket Buddy. This is a small original MYFT virtual-pet game, not a recreation of any commercial pet device or its assets.
 
 ## Run on your computer
-1. Extract the entire ZIP.
-2. Open Godot 4 (the project was tested with Godot 4.8; GL Compatibility renderer).
+1. Clone the repository or extract the entire source ZIP.
+2. Open Godot 4.7.2 stable with the GL Compatibility renderer. Use matching export templates. The 4.3 project feature flag is retained for compatibility.
 3. In the Project Manager, select **Import**, browse to the extracted folder, select `project.godot`, then import and edit.
 4. Press **F6** while main.tscn is open or **F5** to run the main project.
 5. Use the mouse on desktop or tap the buttons on a touchscreen once exported.
@@ -20,6 +21,14 @@ No plugins, accounts, external services, downloads or dependencies are required 
 - Real elapsed time is calculated from the previous saved timestamp even while the app is closed. Prototype days are rolling 24-hour periods starting when that save is created, not calendar midnight resets.
 - The **+24h test** button advances ONLY the saved simulation day by 24 hours; it does not alter the device clock. Use it to test daily chores, deterioration and recovery quickly. It intentionally permanently advances the current prototype save.
 - Local JSON save, automatic saves after actions and periodically during play, a previous-save backup, and save format versioning. No network or permissions required for the gameplay itself.
+
+## New in v0.6.4
+
+- Save schema 5 is unchanged. The loader still checks the primary, temporary file and backup in that order. It preserves damaged bytes in a sibling file with a .corrupt- suffix before replacing them. Unsupported or unreadable primary data and unrecoverable saves block writes. If the save is protected, close the game and copy the entire user data folder before attempting recovery. Use a matching newer build for a future save. A displayed egg does not mean the original was deleted.
+- Actions report success only after saving. On failure, retry after restoring writable storage. A failed round offers retry or discard until you close the game. Retry credits Play on the day the save succeeds. The journal asks again if retirement results change while the preview is open.
+- Validation checks daily rewards, day history, frozen Bond, palettes and journal score totals. Earlier saves retain migration support, including pre-sound schema 5.
+- The clock and sleep display follow device local time. Active progression uses monotonic seconds. Startup and resume grant only positive time beyond the saved timestamp. Active time advances that threshold during rollback to avoid double credit. After a large backward correction, offline credit may pause until the device catches up. A forward change while closed cannot be distinguished from real absence.
+- Growth and retirement controls refresh in place. Long archive names fit beside their scores. Snack Catch retains the first touch until release or cancellation and ignores emulated mouse duplicates. Round timing, scoring and balance are unchanged.
 
 ## New in v0.6.3
 - Buddy Hop now scrolls the ground left at the existing obstacle speed, with a slower (28%) looping landscape; pixel-aligned 2x drawing and mirrored joins avoid hard seams. Scroll derives from round simulation time so pauses and restarts are synchronized.
@@ -139,6 +148,7 @@ After opening the project once (or importing assets from the command line), run 
 ```shell
 godot --headless --path . --editor --import --quit
 godot --headless --path . -s res://tests/test_prototype.gd
+godot --headless --path . -s res://tests/test_regression.gd
 ```
 
 Release mode test:
@@ -153,4 +163,4 @@ The Godot executable may be named differently on Windows; use its actual path.
 This ZIP is the editable Godot source project, **not an APK**. Portrait and GL compatibility settings are configured; Android export presets are included, but the templates, SDK, signing, on-device testing and actual APK export must be completed on the developer PC (see ANDROID_TESTING.md). A desktop import works without Android tooling.
 
 ## Validation and limitations
-Godot 4.8 headless import, startup and automated tests have been run; see TEST_RESULTS.txt. The visual rendering and actual touchscreen input have not been verified on physical devices. These are prototype balance values, not final gameplay tuning. The placeholder art, immediate rest animation, and prototype minigame difficulty are deliberate scope choices. 120 core checks plus 6 release UI checks passed, including synthetic desktop input, lifecycle notifications, save recovery, offline sleep, v0.3 migration and the complete growth/retirement cycle. The fixed bedtime, energy rates and placeholder art (including new stage-specific geometry and pixel scaling) are provisional. Actual Android suspend/resume, touch and rendering have not yet been verified on physical hardware.
+Godot 4.7.2 stable on Linux passed headless import, startup, 131 core checks, 6 release UI checks and 44 regression checks (181 total). See TEST_RESULTS.txt. The v0.6.3 baseline had 131 core and 6 release UI checks. Counts in older release sections describe those releases only. Headless tests use synthetic input and lifecycle notifications. Physical Android touch, rendering, suspension, resume and installation remain unverified.

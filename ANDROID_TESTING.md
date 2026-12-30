@@ -1,4 +1,4 @@
-# MYFT-Tamago — Android testing (Windows / Godot 4.7)
+# MYFT-Tamago — Android testing (Windows / Godot 4.7.2 stable)
 The editable project is ready to import. This is **not an APK yet**. The build host verified both UI modes but cannot complete Android export without the SDK, compatible export templates, Java path and debug signing configuration.
 
 ## One-time setup on your PC

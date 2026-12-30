@@ -22,6 +22,9 @@ var chores := {"food": false, "play": false, "rest": false, "clean": false}
 var bond := 60
 var elapsed := 0.0
 var last_seen := 0.0
+# Session-only storage guards. Never trust these fields from a save.
+var write_blocked := false
+var recovered_primary = null
 var rewarded := false
 
 func _init() -> void:
@@ -135,15 +138,20 @@ func advance_energy(seconds: float) -> void:
 		phase = fposmod(phase + chunk, DAY)
 	needs["rest"] = energy
 
-func sync_clock(now: float, offset_minutes: int = 0) -> void:
-	# Use the current device offset for this elapsed interval. Clock rollback
-	# cannot repeat needs decay or days; real elapsed time is always UTC.
+func sync_clock(now: float, offset_minutes: int = 0, active_seconds: float = -1.0) -> void:
+	if not is_finite(now) or now <= 0.0:
+		return
 	var offset := float(offset_minutes) * 60.0 + clock_shift
 	if last_seen > 0.0:
-		clock_phase = fposmod(last_seen + offset, DAY)
-		advance(maxf(0.0, now - last_seen))
-	last_seen = maxf(last_seen, now)
-	clock_phase = fposmod(last_seen + offset, DAY)
+		# Only startup/resume use wall time. While active, count monotonic
+		# seconds even during rollback, and reserve them against future credit.
+		var seconds := active_seconds if active_seconds >= 0.0 else maxf(0.0, now - last_seen)
+		clock_phase = fposmod(now - seconds + offset, DAY)
+		advance(seconds)
+		last_seen = maxf(now, last_seen + seconds)
+	else:
+		last_seen = now
+	clock_phase = fposmod(now + offset, DAY)
 
 func advance_test(seconds: float) -> void:
 	seconds = maxf(0.0, seconds)
@@ -160,7 +168,8 @@ func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "needs": needs.duplicate(), "chores": chores.duplicate(), "bond": bond, "elapsed": elapsed, "last_seen": last_seen, "rewarded": rewarded, "bests": bests.duplicate(), "clock_phase": clock_phase, "clock_shift": clock_shift, "life": life.to_dict(), "sound_enabled": sound_enabled}
 
 func restore(data: Dictionary) -> bool:
-	if data.get("version", -1) != 1 and data.get("version", -1) != 2 and data.get("version", -1) != 3 and data.get("version", -1) != 4 and data.get("version", -1) != SAVE_VERSION:
+	var version = data.get("version")
+	if not Life.integer_in(version, 1, SAVE_VERSION):
 		return false
 	if not (data.get("needs") is Dictionary and data.get("chores") is Dictionary):
 		return false
@@ -168,28 +177,46 @@ func restore(data: Dictionary) -> bool:
 		var value = data["needs"].get(key)
 		if not (value is float or value is int) or not is_finite(float(value)) or not data["chores"].get(key) is bool:
 			return false
-		needs[key] = clampf(float(value), 0, 100)
+		if value < 0 or value > 100:
+			return false
+		needs[key] = float(value)
 		chores[key] = data["chores"][key]
 	for key in ["bond", "elapsed", "last_seen"]:
 		if not (data.get(key) is float or data.get(key) is int) or not is_finite(float(data[key])):
 			return false
-	bond = clampi(int(data["bond"]), 0, 100)
-	elapsed = maxf(0, float(data["elapsed"]))
-	last_seen = maxf(0, float(data["last_seen"]))
-	rewarded = bool(data.get("rewarded", false)) and completed() == 4
+	if not Life.integer_in(data.bond, 0, 100) or data.elapsed < 0 or data.last_seen < 0:
+		return false
+	if data.elapsed > 1e12 or data.last_seen > 1e12:
+		return false
+	bond = int(data.bond)
+	elapsed = float(data.elapsed)
+	last_seen = float(data.last_seen)
+	rewarded = completed() == 4
+	if version == SAVE_VERSION:
+		if not data.get("rewarded") is bool or data.rewarded != rewarded:
+			return false
+		if not data.get("sound_enabled", true) is bool or not data.get("bests") is Dictionary:
+			return false
+		if not data.get("life") is Dictionary or not data.life.has("variant"):
+			return false
 	for key in ["clock_phase", "clock_shift"]:
 		var value = data.get(key)
+		if version == SAVE_VERSION and (not (value is float or value is int) or not is_finite(value) or value < 0 or value >= DAY):
+			return false
 		if (value is float or value is int) and is_finite(float(value)):
 			set(key, fposmod(float(value), DAY))
 	if data.get("bests") is Dictionary:
 		for key in GAMES:
-			var value = data["bests"].get(key, 0)
-			if value is int or value is float:
-				bests[key] = maxi(0, int(value))
-	if data.get("sound_enabled") is bool:
-		sound_enabled = data.sound_enabled
+			var value = data["bests"].get(key, null if version == SAVE_VERSION else 0)
+			if not Life.integer_in(value, 0, 2147483647):
+				return false
+			bests[key] = int(value)
+	# v0.5 already used schema 5 but had no mute preference.
+	sound_enabled = data.get("sound_enabled", true) if data.get("sound_enabled", true) is bool else true
 	if data.get("version") == 4 or data.get("version") == SAVE_VERSION:
-		if not data.get("life") is Dictionary or not life.restore(data.life):
+		if not data.get("life") is Dictionary or not life.restore(data.life, version == SAVE_VERSION):
+			return false
+		if not life.consistent(day()) or (life.is_egg() and (elapsed != 0 or completed() != 0 or bond != 60)):
 			return false
 	else:
 		# Older saves are always existing Bumbles. Past care flags were not

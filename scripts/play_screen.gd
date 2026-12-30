@@ -1,6 +1,6 @@
 extends Control
 
-signal round_finished(game: String, score: int)
+var shown_stage := ""
 signal exited
 const Model = preload("res://scripts/play_state.gd")
 const Art = preload("res://scripts/buddy_art.gd")
@@ -36,13 +36,20 @@ var drag_active := false
 var touch_id := -1
 var suspended := false
 
-func _ready() -> void:
+func refresh_stage() -> void:
 	var sp: String = host.state.life.species
 	if not sp.is_empty():
 		var stage: String = host.state.life.stage(host.state.day())
+		if stage == shown_stage:
+			return
+		shown_stage = stage
 		buddy_texture = Art.trimmed(sp,host.state.life.variant,stage,"idle")
 		happy_texture = Art.trimmed(sp,host.state.life.variant,stage,"happy")
 		buddy_name = host.state.life.display_name()
+		queue_redraw()
+
+func _ready() -> void:
+	refresh_stage()
 	size = Vector2(360, 640)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -105,16 +112,22 @@ func close_screen() -> void:
 	exited.emit()
 
 func finish_round() -> void:
-	if screen != "playing":
+	if screen not in ["playing", "retry"]:
 		return
 	screen = "result"
 	var game: String = model.mode
 	var score: int = model.score
+	if not host.do_care("play", game, score):
+		screen = "retry"
+		wipe()
+		title("Score %d · Save failed" % score, Vector2(20,180), Vector2(320,40), 18)
+		button("Retry save", Vector2(20,260), Vector2(320,48), finish_round)
+		button("Discard round", Vector2(20,330), Vector2(320,48), show_menu)
+		return
 	var new_best := score > int(bests[game])
 	if new_best:
 		bests[game] = score
 	host.play_sound("best" if new_best else "finish")
-	round_finished.emit(game, score)
 	wipe()
 	title("Time's up!" if game == "snack" else "Nice run!", Vector2(20, 20), Vector2(320, 48), 28)
 	title("Score", Vector2(20, 245), Vector2(320, 35), 20)
@@ -154,16 +167,21 @@ func jump_with_sound() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if suspended or screen != "playing":
 		return
+	if event is InputEventMouse and (event.device == InputEvent.DEVICE_ID_EMULATION or touch_id != -1):
+		return
 	if event is InputEventScreenTouch:
+		if event.index == touch_id and (event.canceled or not event.pressed):
+			touch_id = -1
+			accept_event()
+			return
+		if touch_id != -1 or drag_active or event.canceled:
+			return
 		if event.pressed and FIELD.has_point(event.position):
 			touch_id = event.index
 			if model.mode == "snack":
 				model.aim(event.position.x - FIELD.position.x)
 			else:
 				jump_with_sound()
-			accept_event()
-		elif not event.pressed and touch_id == event.index:
-			touch_id = -1
 			accept_event()
 	elif event is InputEventScreenDrag and event.index == touch_id and model.mode == "snack":
 		model.aim(event.position.x - FIELD.position.x)
@@ -223,7 +241,7 @@ func _draw() -> void:
 		draw_texture_rect(happy_texture, Rect2(145, 99, 70, 76), false)
 		draw_texture_rect(buddy_texture, Rect2(145, 299, 70, 71), false)
 		return
-	if screen == "result":
+	if screen in ["result", "retry"]:
 		draw_texture_rect(happy_texture, Rect2(116, 91, 128, 139), false)
 		return
 	draw_rect(FIELD.grow(3), Color("#a6b99a"))

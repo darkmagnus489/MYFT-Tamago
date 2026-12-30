@@ -95,7 +95,25 @@ func retire(day: int, chores: Dictionary, bond: int) -> bool:
 func to_dict() -> Dictionary:
 	return {"species":species, "variant":variant, "nickname":nickname, "history":history.duplicate(true), "final_bond":final_bond, "legacy":legacy, "journal":journal.duplicate(true)}
 
-func restore(data: Dictionary) -> bool:
+static func integer_in(value, low: int, high: int) -> bool:
+	return (value is int or value is float) and is_finite(value) and value >= low and value <= high and value == int(value)
+
+func consistent(day: int) -> bool:
+	if is_egg():
+		return history.is_empty() and final_bond == -1 and not legacy and variant == 0
+	var end := mini(day - 1, DAYS)
+	# Migrated pets may lack only the days before migration.
+	var start := end - history.size() + 1 if legacy else 1
+	if start < 1 or (day > DAYS and history.is_empty()):
+		return false
+	if history.size() != end - start + 1:
+		return false
+	for i in range(start, end + 1):
+		if not history.has(str(i)):
+			return false
+	return (final_bond >= 0) == (day > DAYS)
+
+func restore(data: Dictionary, current: bool = true) -> bool:
 	var sp = data.get("species")
 	if not sp is String or (not sp.is_empty() and sp not in SPECIES):
 		return false
@@ -103,13 +121,16 @@ func restore(data: Dictionary) -> bool:
 		return false
 	species = sp
 	var v = data.get("variant",0)
-	if not (v is int or v is float) or int(v) < 0 or int(v) > 2:
+	if not integer_in(v, 0, 2):
 		return false
 	variant = int(v)
+	nickname = ""
 	rename_buddy(data.nickname)
+	if nickname != data.nickname or (current and not data.get("legacy") is bool):
+		return false
 	history.clear()
 	for k in data.history:
-		if not str(k).is_valid_int() or int(k) < 1 or int(k) > DAYS or not data.history[k] is Dictionary:
+		if not str(k).is_valid_int() or str(int(k)) != str(k) or int(k) < 1 or int(k) > DAYS or not data.history[k] is Dictionary:
 			return false
 		var flags := {}
 		for key in KEYS:
@@ -118,7 +139,7 @@ func restore(data: Dictionary) -> bool:
 			flags[key] = data.history[k][key]
 		history[str(k)] = flags
 	var fb = data.get("final_bond", -1)
-	if not (fb is int or fb is float):
+	if not integer_in(fb, -1, 100) or (current and not data.has("final_bond")):
 		return false
 	final_bond = clampi(int(fb), -1, 100)
 	legacy = bool(data.get("legacy", false))
@@ -126,15 +147,22 @@ func restore(data: Dictionary) -> bool:
 	for row in data.journal:
 		if not row is Dictionary or row.get("species") not in SPECIES or not row.get("nickname") is String or not row.get("breakdown") is Dictionary:
 			return false
-		for key in ["total","days","tracked"]:
-			if not (row.get(key) is int or row.get(key) is float):
-				return false
+		if not integer_in(row.get("days"), DAYS, 12000000) or not integer_in(row.get("tracked"), 1, DAYS):
+			return false
+		if not integer_in(row.get("total"), 0, 100) or row.nickname.length() > 14:
+			return false
+		if not row.get("legacy", false) is bool or (not row.get("legacy", false) and row.tracked != DAYS):
+			return false
+		var total := 0
 		for key in KEYS + ["bond"]:
-			if not (row.breakdown.get(key) is int or row.breakdown.get(key) is float):
+			if not integer_in(row.breakdown.get(key), 0, 20):
 				return false
+			total += int(row.breakdown[key])
+		if total != row.total:
+			return false
 		var record: Dictionary = row.duplicate(true)
 		var colour = row.get("variant",0)
-		if not (colour is int or colour is float) or int(colour) < 0 or int(colour) > 2:
+		if not integer_in(colour, 0, 2) or (current and not row.has("variant")):
 			return false
 		record["variant"] = int(colour)
 		journal.append(record)
