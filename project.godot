@@ -5,7 +5,11 @@ config_version=5
 config/name="MYFT-Tamago (Prototype)"
 run/main_scene="res://title.tscn"
 config/icon="res://assets/icon.png"
-config/version="0.6.4"
+config/version="0.7.0-rc1"
+boot_splash/image="res://assets/boot_logo.png"
+boot_splash/bg_color=Color(0.286275,0.2,0.309804,1)
+boot_splash/stretch_mode=1
+boot_splash/minimum_display_time=0
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
@@ -20,6 +24,7 @@ window/handheld/orientation=1
 pointing/emulate_mouse_from_touch=true
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
