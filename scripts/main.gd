@@ -210,14 +210,39 @@ func choice(text: String, action: Callable, primary := true) -> Button:
 	return button
 
 func game_menu() -> void:
+	modal_back.color = PlayScreen.BACKDROP
 	active_play.hide()
 	modal_back.hide()
-	begin_sheet("Playtime",236)
-	choice("Snack Catch",active_play.start_round.bind("snack"))
-	caption("Catch falling snacks · 30s · Best %d" % state.bests.snack)
-	choice("Buddy Hop",active_play.start_round.bind("hop"),false)
-	caption("Jump over obstacles · Endless · Best %d" % state.bests.hop)
+	begin_sheet("Playtime",268)
+	game_choice("snack","Snack Catch","Catch apples · 30 seconds",PlayScreen.SUMMER)
+	game_choice("hop","Buddy Hop","Jump over bushes · Endless",PlayScreen.SUMMER_LOOP)
 	present_sheet()
+
+func game_choice(key: String, name_text: String, hint: String, scenery: Texture2D) -> void:
+	var item := choice(name_text,active_play.start_round.bind(key),key == "snack")
+	item.custom_minimum_size.y = 66
+	item.add_theme_font_size_override("font_size",18)
+	var preview := TextureRect.new()
+	var crop := AtlasTexture.new()
+	crop.atlas = scenery
+	crop.region = Rect2(0,38,144,104)
+	preview.texture = crop
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.size = Vector2(72,52)
+	preview.position = Vector2(10,7)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	item.add_child(preview)
+	var icon := TextureRect.new()
+	icon.texture = PlayScreen.APPLES[0] if key == "snack" else PlayScreen.BUSH
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item.add_child(icon)
+	icon.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	icon.offset_left = -56
+	icon.offset_right = -24
+	icon.offset_top = -icon.texture.get_height()
+	icon.offset_bottom = icon.texture.get_height()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption("%s · Best %d" % [hint,state.bests[key]])
 
 func leave_game_menu() -> void:
 	if sheet:

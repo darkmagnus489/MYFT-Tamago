@@ -14,9 +14,11 @@ const SUMMER_LOOP = preload("res://assets/minigame_summer_loop.png")
 const APPLE_DRAW_SIZE := Vector2(32, 32)
 const GROUND = preload("res://assets/minigame_ground.png")
 const BUSH = preload("res://assets/minigame_bush.png")
-const DARK := Color("#243b40")
-const PAPER := Color("#f2e9cf")
-const INK := Color("#344c50")
+const Sheet = preload("res://scripts/bottom_panel.gd")
+const BACKDROP := Color("#392442")
+var frame_style := Sheet.patch(Sheet.FRAME)
+var header_style := Sheet.patch(Sheet.HEADER)
+var slot_style := Sheet.patch(Sheet.SLOT)
 const FIELD := Rect2(20, 122, 320, 320)
 var model = Model.new()
 var host
@@ -79,15 +81,20 @@ func wipe() -> void:
 	touch_id = -1
 	queue_redraw()
 
-func title(txt: String, pos: Vector2, extent: Vector2, fs: int = 16, color: Color = PAPER) -> Label:
+func title(txt: String, pos: Vector2, extent: Vector2, fs: int = 16, color: Color = Sheet.INK) -> Label:
 	var l: Label = host.label_at(txt, pos, extent, fs, color, true)
 	host.remove_child(l)
 	add_child(l)
 	return l
 
 func button(txt: String, pos: Vector2, extent: Vector2, cb: Callable, fs: int = 16) -> Button:
-	var b: Button = host.button_at(txt, pos, extent, fs)
-	host.remove_child(b)
+	var primary := txt in ["Jump", "Play again", "Retry save"]
+	var b := Button.new()
+	Sheet.skin(b, Sheet.PRIMARY if primary else Sheet.SECONDARY, primary)
+	b.text = txt
+	b.position = pos
+	b.size = extent
+	b.add_theme_font_size_override("font_size", fs)
 	add_child(b)
 	b.pressed.connect(cb)
 	return b
@@ -107,15 +114,16 @@ func start_round(game: String) -> void:
 	landed_at = -1.0
 	reaction_until = 0.0
 	screen = "playing"
-	title("Snack Catch" if game == "snack" else "Buddy Hop", Vector2(20, 12), Vector2(320, 40), 25)
+	title("Snack Catch" if game == "snack" else "Buddy Hop", Vector2(20, 12), Vector2(320, 40), 22, Sheet.CREAM)
 	score_label = title("Score: 0", Vector2(20, 60), Vector2(145, 40), 19)
 	clock_label = title("30s" if game == "snack" else "Best: %d" % bests.hop, Vector2(195, 60), Vector2(145, 40), 19)
-	info_label = title("Drag left or right to catch snacks" if game == "snack" else "Tap the field to jump", Vector2(20, 460), Vector2(320, 32), 15)
+	info_label = title("Drag to catch the apples" if game == "snack" else "Tap the field to jump over bushes", Vector2(20, 460), Vector2(320, 32), 15)
 	if game == "hop":
-		button("JUMP", Vector2(20, 501), Vector2(320, 48), jump_with_sound, 21)
-		title("Space also jumps", Vector2(20, 552), Vector2(320, 20), 12)
+		button("Jump", Vector2(20, 501), Vector2(320, 48), jump_with_sound, 21)
+		title("Or press Space", Vector2(20, 552), Vector2(320, 20), 12)
 	else:
-		title("Missed snacks do not end the game.", Vector2(20, 509), Vector2(320, 30), 12)
+		title("Best: %d" % bests.snack, Vector2(20, 499), Vector2(320, 30), 18)
+		title("Keep going if you miss!", Vector2(20, 538), Vector2(320, 26), 14)
 	button("Quit round", Vector2(20, 586), Vector2(320, 42), show_menu, 15)
 	queue_redraw()
 
@@ -141,8 +149,8 @@ func finish_round() -> void:
 		bests[game] = score
 	host.play_sound("best" if new_best else "finish")
 	wipe()
-	title("Time's up!" if game == "snack" else "Nice run!", Vector2(20, 20), Vector2(320, 48), 28)
-	title("Score", Vector2(20, 245), Vector2(320, 35), 20)
+	title("Time's up!" if game == "snack" else "Nice run!", Vector2(20, 20), Vector2(320, 48), 24, Sheet.CREAM)
+	title("Snack Catch" if game == "snack" else "Buddy Hop", Vector2(20, 245), Vector2(320, 35), 20)
 	title(str(score), Vector2(20, 280), Vector2(320, 64), 46)
 	title("New personal best!" if new_best else "Personal best: %d" % bests[game], Vector2(20, 353), Vector2(320, 30), 17)
 	title("Play chore complete!", Vector2(20, 396), Vector2(320, 35), 16)
@@ -291,14 +299,25 @@ func portrait(texture: Texture2D, box: Rect2) -> void:
 	draw_texture_rect(texture, box, false)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Vector2(360, 640)), DARK)
+	draw_style_box(frame_style, Rect2(0,0,360,640))
 	if screen in ["result", "retry"]:
 		if screen == "retry" and not bumble_frames.is_empty():
 			portrait(happy_texture, Rect2(126, 46, 108, 112))
 			return
+		draw_style_box(header_style, Rect2(12,14,336,56))
+		draw_style_box(slot_style, Rect2(14,76,332,170))
+		# Use a full-width landscape crop behind the existing results portrait.
+		var landscape := SUMMER if model.mode == "snack" else SUMMER_LOOP
+		draw_texture_rect_region(landscape,Rect2(20,82,320,158),Rect2(0,64,160,79))
+		draw_style_box(slot_style, Rect2(32,282,296,104))
 		portrait(happy_texture, Rect2(116, 91, 128, 139))
 		return
-	draw_rect(FIELD.grow(3), Color("#a6b99a"))
+	draw_style_box(header_style, Rect2(12,10,336,44))
+	draw_style_box(slot_style, Rect2(18,59,151,48))
+	draw_style_box(slot_style, Rect2(191,59,151,48))
+	draw_style_box(header_style, FIELD.grow(8))
+	if model.mode == "snack":
+		draw_style_box(slot_style, Rect2(88,494,184,40))
 	var landscape_rect := Rect2(FIELD.position, Vector2(320, 285))
 	var ground_rect := Rect2(FIELD.position + Vector2(0, Model.FLOOR), Vector2(320, 35))
 	if model.mode == "hop":
