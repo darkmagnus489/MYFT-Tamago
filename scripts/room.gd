@@ -155,14 +155,80 @@ func draw_sunlight() -> void:
 				Vector2(far_b,145+depth),Vector2(far_a,145+depth)]),
 				PackedColorArray([start,start,fade,fade]))
 
-# Native silhouette spans (left, top, width, height) retain the single
-# painted bowl and its cast shadow without copying a rectangle of planks.
-const BOWL_SPANS := [
-	Rect2(283,223,23,2),Rect2(277,225,35,2),Rect2(272,227,44,3),
-	Rect2(270,230,48,2),Rect2(269,232,50,13),Rect2(267,245,55,3),
-	Rect2(265,248,59,5),Rect2(268,253,54,2),Rect2(272,255,46,2),
-	Rect2(278,257,35,2),Rect2(286,259,18,1)
+signal interacted(key: String)
+var targets := {}
+var scrub := 0.0
+var scrub_mess := false
+const DISHES := [
+	preload("res://assets/ui/room/bowl_empty.png"),
+	preload("res://assets/ui/room/bowl_partial.png"),
+	preload("res://assets/ui/room/bowl_full.png")
 ]
+const MESS = preload("res://assets/ui/room/poop.png")
+const BRUSH = preload("res://assets/ui/room/brush_bubbles.png")
+const FOAM = preload("res://assets/ui/room/bubbles.png")
+const SHINE = preload("res://assets/ui/room/sparkles.png")
+
+func setup_targets() -> void:
+	for key in ["records","dresser","pet","food","rest","clean"]:
+		var hit := Button.new()
+		hit.flat = true
+		hit.focus_mode = FOCUS_NONE
+		hit.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		for style in ["normal","hover","pressed","hover_pressed"]:
+			hit.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		hit.pressed.connect(interacted.emit.bind(key))
+		targets[key] = hit
+		add_child(hit)
+	layout_targets()
+
+func layout_targets() -> void:
+	if targets.is_empty():
+		return
+	var unit := size / CANVAS
+	var rug_offset := Vector2.DOWN * roundf(rug_drop * unit.y)
+	var centers := {
+		"records": Vector2(284,99)*unit,
+		"dresser": Vector2(284,148)*unit,
+		"food": Vector2(294-INSET,241+bowl_drop)*unit,
+		"rest": Vector2(43+INSET,233+bed_drop)*unit,
+		"clean": Vector2(222,245)*unit + rug_offset,
+		"pet": buddy_pos*size.x/160 + rug_offset - Vector2(0,30)
+	}
+	for key in targets:
+		var hit: Button = targets[key]
+		hit.visible = not species.is_empty() and (key != "clean" or cleanliness < 45)
+		var wide: bool = key in ["records","dresser","rest"]
+		hit.size = Vector2(68 if wide else 54, 46 if key in ["records","dresser"] else 54)
+		hit.position = (centers[key]-hit.size/2).round()
+
+func dish_index() -> int:
+	if anim != "eat" or anim_left <= 0.4:
+		return 0
+	return 2 if anim_left > 1.45 else 1
+
+func draw_feedback() -> void:
+	draw_set_transform(Vector2.ZERO,0)
+	for key in targets:
+		var hit: Button = targets[key]
+		if not hit.visible:
+			continue
+		if hit.is_hovered() or hit.button_pressed:
+			draw_rect(hit.get_rect().grow(-2),Color(1,0.92,0.66,0.16))
+		if key in ["records","dresser","rest","food"]:
+			var p := hit.position + Vector2(hit.size.x-10,12)
+			var tint := Color(1,0.95,0.73,0.55+0.22*sin(clock*3))
+			draw_rect(Rect2(p-Vector2(3,0),Vector2(7,1)),tint)
+			draw_rect(Rect2(p-Vector2(0,3),Vector2(1,7)),tint)
+	var center: Vector2 = targets.clean.get_rect().get_center()
+	if cleanliness < 45 or (scrub_mess and scrub > 0.55):
+		draw_texture_rect(MESS,Rect2(center-Vector2(20,20),Vector2(40,40)),false)
+	if scrub > 0:
+		var offset := Vector2(roundf(sin(scrub*30)*9),-10)
+		if scrub > 0.38:
+			draw_texture(BRUSH,center+offset-Vector2(32,32))
+		if scrub < 0.8:
+			draw_texture(FOAM if scrub > 0.32 else SHINE,center-Vector2(32,32+roundf((0.8-scrub)*14)))
 
 func draw_interior(light: Color) -> void:
 	draw_set_transform(Vector2.ZERO, 0, size / CANVAS)
@@ -190,8 +256,7 @@ func draw_interior(light: Color) -> void:
 	if foreground() == SUNNY:
 		draw_sunlight()
 	draw_texture(bed, Vector2(4+INSET,205+bed_drop), light)
-	for span in BOWL_SPANS:
-		draw_texture_rect_region(foreground(),Rect2(span.position+Vector2(-INSET,bowl_drop),span.size),span,light)
+	draw_texture(DISHES[dish_index()],Vector2(262-INSET,209+bowl_drop),light)
 	if door.visible:
 		var cue := Color("#fff4bc")
 		cue.a = 1.0 if door.is_hovered() or door.button_pressed else 0.62
@@ -205,6 +270,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rng.randomize()
 	setup_door()
+	setup_targets()
 
 func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) -> void:
 	if species == new_species and growth == new_growth and variant == new_variant:
@@ -213,6 +279,7 @@ func set_buddy(new_species: String, new_growth: String, new_variant: int = 0) ->
 	species = new_species
 	door.visible = not species.is_empty()
 	growth = new_growth
+	scrub = 0
 	bumble_display.clear()
 	variant = new_variant
 	if not species.is_empty():
@@ -249,6 +316,8 @@ func react(kind: String) -> void:
 			anim = "sleep"
 			buddy_pos = care_anchor(BED_FEET)
 		"clean":
+			scrub_mess = cleanliness < 45
+			scrub = 1.0
 			anim = "side" if species == "Bumble" and rng.randf() < 0.45 else "happy"
 		"play":
 			anim = "happy"
@@ -257,6 +326,7 @@ func react(kind: String) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	scrub = maxf(0,scrub-delta)
 	if species.is_empty():
 		queue_redraw()
 		return
@@ -285,14 +355,11 @@ func buddy_draw_rect(pos: Vector2, jump: float, scale_factor: float) -> Rect2:
 	return Rect2((pos + Vector2(-16, -31 - roundf(jump))) * scale_factor, Vector2(32,32) * scale_factor)
 
 func _draw() -> void:
+	layout_targets()
 	var light := Color(0.60, 0.63, 0.79) if environment().ends_with("_night") else Color.WHITE
 	draw_interior(light)
 	var scale_factor := size.x / 160.0
 	draw_set_transform(Vector2(0,roundf(rug_drop * size.y / CANVAS.y)),0)
-	# A few washable little messes appear when cleanliness gets low.
-	if cleanliness < 45:
-		for v in [Vector2(57, 110), Vector2(108, 122), Vector2(80, 87)]:
-			draw_rect(Rect2(v * scale_factor, Vector2(4, 2) * scale_factor), Color("#88634a") * light)
 	if species.is_empty():
 		draw_texture_rect(preload("res://assets/egg.png"), Rect2(Vector2(68,73)*scale_factor, Vector2(24,26)*scale_factor), false, light)
 		return
@@ -346,4 +413,4 @@ func _draw() -> void:
 			draw_rect(Rect2(q*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
 			draw_rect(Rect2((q+Vector2(1,1))*scale_factor, Vector2(2,1)*scale_factor), Color("#e4e9db"))
 			draw_rect(Rect2((q+Vector2(0,2))*scale_factor, Vector2(4,1)*scale_factor), Color("#e4e9db"))
-
+	draw_feedback()

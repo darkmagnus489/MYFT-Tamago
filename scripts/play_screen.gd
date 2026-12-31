@@ -96,18 +96,10 @@ func show_menu() -> void:
 	model.running = false
 	wipe()
 	screen = "menu"
-	title("Playtime", Vector2(20, 20), Vector2(320, 42), 28)
-	title("Choose a game with " + buddy_name, Vector2(20, 64), Vector2(320, 26), 14)
-	button("Snack Catch", Vector2(20, 190), Vector2(320, 55), start_round.bind("snack"), 22)
-	title("Catch falling snacks · 30 seconds", Vector2(20, 247), Vector2(320, 22), 14)
-	title("Personal best: %d" % bests.snack, Vector2(20, 271), Vector2(320, 24), 15)
-	button("Buddy Hop", Vector2(20, 375), Vector2(320, 55), start_round.bind("hop"), 22)
-	title("Jump over obstacles · endless run", Vector2(20, 432), Vector2(320, 22), 14)
-	title("Personal best: %d" % bests.hop, Vector2(20, 456), Vector2(320, 24), 15)
-	button("Back to room", Vector2(20, 562), Vector2(320, 53), close_screen)
-	queue_redraw()
+	host.game_menu()
 
 func start_round(game: String) -> void:
+	host.leave_game_menu()
 	wipe()
 	model.start(game)
 	last_x = model.player_x
@@ -300,10 +292,6 @@ func portrait(texture: Texture2D, box: Rect2) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Vector2(360, 640)), DARK)
-	if screen == "menu":
-		portrait(happy_texture, Rect2(145, 99, 70, 76))
-		portrait(buddy_texture, Rect2(145, 299, 70, 71))
-		return
 	if screen in ["result", "retry"]:
 		if screen == "retry" and not bumble_frames.is_empty():
 			portrait(happy_texture, Rect2(126, 46, 108, 112))

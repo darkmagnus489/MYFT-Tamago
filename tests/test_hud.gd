@@ -39,7 +39,7 @@ func run() -> void:
 	app.toggle_sound()
 	await tap(app.hatch_button)
 	check(not app.state.life.is_egg(), "Hatch remains reachable")
-	var controls: Array = app.action_buttons.values() + app.bars.values() + [app.journal_button,app.settings,app.buddy_label,app.mood_label,app.day_label,app.clock_label,app.message_label,app.chores_label,app.save_label] + app.heart_icons
+	var controls: Array = [app.chores_button,app.info_button] + app.bars.values() + [app.journal_button,app.settings,app.buddy_label,app.mood_label,app.day_label,app.clock_label,app.message_label,app.chores_label,app.save_label] + app.heart_icons
 	var clear := true
 	for node in controls:
 		var rect: Rect2 = node.get_global_rect()
@@ -86,7 +86,14 @@ func run() -> void:
 	check(app.active_journal != null,"Journal reachable")
 	app.close_journal()
 	for key in ["food","rest","clean","play"]:
-		await tap(app.action_buttons[key])
+		if key == "play":
+			await tap(app.room.door)
+		elif key == "rest":
+			await tap(app.room.targets.rest)
+		else:
+			await tap(app.room.targets.food if key == "food" else app.chores_button)
+			await create_timer(0.22).timeout
+			await tap(app.sheet.body.get_child(1))
 		check(app.active_play != null if key == "play" else app.state.chores[key],key + " accessible")
 	app.close_play()
 	app.free()

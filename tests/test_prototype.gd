@@ -68,12 +68,12 @@ func run() -> void:
 	var main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	check(main.state.life.is_egg() and main.hatch_button.visible and main.action_buttons["food"].disabled, "fresh install starts with egg and no care buttons")
+	check(main.state.life.is_egg() and main.hatch_button.visible and not main.room.targets.food.visible, "fresh install starts with egg and no care buttons")
 	main.hatch_buddy("Bumble")
 	check(main.state.day() == 1 and main.room != null and main.state.life.species == "Bumble", "main scene hatches into fresh day-one Bumble")
 	check(main.heart_icons.size() == 5 and main.heart_icons[0].texture != main.heart_icons[4].texture, "five pixel hearts reflect Bond")
 	# Exercise the viewport's pointer handling as well as individual signals.
-	var center: Vector2 = main.action_buttons["food"].get_global_rect().get_center()
+	var center: Vector2 = main.room.targets.food.get_global_rect().get_center()
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = MOUSE_BUTTON_LEFT
 	mouse.position = center
@@ -84,10 +84,12 @@ func run() -> void:
 	mouse.pressed = false
 	root.push_input(mouse, true)
 	await process_frame
+	main.sheet.body.get_child(1).pressed.emit()
 	check(main.state.chores["food"], "desktop pointer activates Feed")
-	for key in ["food", "rest", "clean"]:
-		main.action_buttons[key].pressed.emit()
-	main.action_buttons["play"].pressed.emit()
+	main.room.targets.rest.pressed.emit()
+	main.chores_button.pressed.emit()
+	main.sheet.body.get_child(1).pressed.emit()
+	main.room.door.pressed.emit()
 	await process_frame
 	check(main.active_play != null and main.active_play.screen == "menu", "Play opens minigame selection")
 	check(not main.state.chores.play, "opening menu does not grant care")
@@ -121,7 +123,8 @@ func run() -> void:
 	# Keep original clean reaction assertion valid by performing it last.
 	game.close_screen()
 	await process_frame
-	main.action_buttons["clean"].pressed.emit()
+	main.chores_button.pressed.emit()
+	main.sheet.body.get_child(1).pressed.emit()
 	check(main.state.completed() == 4 and main.state.bond == 80, "care buttons reach simulation")
 	check(main.chores_label.text.contains("Done"), "daily completion updates UI")
 	check(main.room.anim == "side" or main.room.anim == "happy", "clean action triggers reaction")

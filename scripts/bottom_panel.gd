@@ -62,10 +62,10 @@ func _ready() -> void:
 	column.add_child(header)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_color_override("font_color", CREAM)
-	heading.add_theme_font_size_override("font_size", 19)
+	heading.add_theme_font_size_override("font_size", 17)
 	header.add_child(heading)
 	close_button.flat = true
-	close_button.custom_minimum_size = Vector2(48,48)
+	close_button.custom_minimum_size = Vector2(48,44)
 	close_button.size_flags_horizontal = SIZE_SHRINK_END
 	close_button.icon = preload("res://assets/ui/panels/close.png")
 	close_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER

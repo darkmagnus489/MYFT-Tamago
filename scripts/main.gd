@@ -35,7 +35,6 @@ var mood_label: Label
 var chores_label: Label
 var message_label: Label
 var bars := {}
-var action_buttons := {}
 var save_label: Label
 var tick := 0.0
 var save_tick := 0.0
@@ -132,7 +131,8 @@ func layout_room() -> void:
 		heart_icons[i].position = Vector2(x+140+i*24,start+5)
 	for i in 4:
 		bars[KEYS[i]].position = Vector2(x+14+i*56,start+47)
-		action_buttons[KEYS[i]].position = Vector2(x+8+i*87,end-88)
+	chores_button.position = Vector2(x+8,end-88)
+	info_button.position = Vector2(x+182,end-88)
 	journal_button.position = Vector2(x+237,start+47)
 	settings.position = Vector2(x+294,start+47)
 	message_label.position = Vector2(x+5,end-39)
@@ -144,7 +144,7 @@ func layout_room() -> void:
 	var height := end-start-196
 	var available := height
 	if is_instance_valid(sheet):
-		var panel_height := 252 if developer_clock else 210
+		var panel_height := sheet_height
 		if sheet.tabs.visible:
 			panel_height = 282 if sheet.selected == 1 else 258
 		sheet.layout(area,panel_height)
@@ -158,8 +158,9 @@ func layout_room() -> void:
 	room.upper = above/factor
 	room.lower = (extra-above)/factor
 	room.layout_depth(maxf(0,available - room.size.y * factor - above) / factor)
+	room.layout_targets()
 	room.queue_redraw()
-	hatch_button.position = Vector2(mid-78, end-149)
+	hatch_button.position = Vector2(mid-78, end-88)
 	for screen in [active_journal, active_play]:
 		if is_instance_valid(screen):
 			var ratio := minf(area.size.x/360, area.size.y/640)
@@ -174,20 +175,146 @@ func show_legacy(screen: Control) -> void:
 	add_child(screen)
 	layout_room()
 
+var sheet_height := 0
+var checklist: Label
+var chores_button: Button
+var info_button: Button
+const TINTS := [Color.WHITE, Color("#aad9ff"), Color("#d7adff")]
+
+func begin_sheet(title: String, height: int) -> void:
+	if not active_play:
+		lock_room_focus()
+	sheet = Sheet.new()
+	add_child(sheet)
+	sheet.heading.text = title
+	sheet_height = height
+	sheet.dismissed.connect(close_play if active_play else close_sheet)
+
+func present_sheet() -> void:
+	layout_room()
+	sheet.slide_in()
+
+func caption(text: String) -> Label:
+	var line := Label.new()
+	line.text = text
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_size_override("font_size",14)
+	line.add_theme_color_override("font_color",Sheet.INK)
+	sheet.body.add_child(line)
+	return line
+
+func choice(text: String, action: Callable, primary := true) -> Button:
+	var button := Sheet.button(text,primary)
+	sheet.body.add_child(button)
+	button.pressed.connect(action)
+	return button
+
+func game_menu() -> void:
+	active_play.hide()
+	modal_back.hide()
+	begin_sheet("Playtime",236)
+	choice("Snack Catch",active_play.start_round.bind("snack"))
+	caption("Catch falling snacks · 30s · Best %d" % state.bests.snack)
+	choice("Buddy Hop",active_play.start_round.bind("hop"),false)
+	caption("Jump over obstacles · Endless · Best %d" % state.bests.hop)
+	present_sheet()
+
+func leave_game_menu() -> void:
+	if sheet:
+		remove_child(sheet)
+		sheet.queue_free()
+		sheet = null
+		layout_room()
+	active_play.show()
+	modal_back.show()
+
+func select_care(key: String) -> void:
+	close_sheet()
+	do_care(key)
+
+func interact(key: String) -> void:
+	if sheet or active_play or active_journal or state.life.is_egg():
+		return
+	match key:
+		"food":
+			begin_sheet("Feeding",202)
+			var meal := TextureRect.new()
+			meal.texture = Room.DISHES[2]
+			meal.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			sheet.body.add_child(meal)
+			choice("Serve meal",select_care.bind("food"))
+		"rest","clean":
+			do_care(key)
+			return
+		"pet":
+			if room.anim_left <= 0 and not room.night:
+				room.react("play")
+				room.anim_left = 1.0
+			message_label.text = "%s enjoys a gentle pat." % state.life.display_name()
+			return
+		"records":
+			begin_sheet("Records & collection",220)
+			footer_bests.reparent(sheet.body,false)
+			caption("%d retired Buddies" % state.life.journal.size())
+			for species in state.life.SPECIES:
+				var seen := {}
+				for entry in state.life.journal:
+					if entry.species == species:
+						seen[int(entry.variant)] = true
+				if species == state.life.species:
+					seen[state.life.variant] = true
+				caption("%s   ·   %d / 3 variants seen" % [species,seen.size()])
+		"dresser":
+			begin_sheet("Room preview",224)
+			caption("Rug and bed · Preview only")
+			var row := HBoxContainer.new()
+			sheet.body.add_child(row)
+			var previews := []
+			for i in TINTS.size():
+				var button := Sheet.button(["Original","Sky","Lilac"][i],i==0)
+				button.pressed.connect(preview_colors.bind(i,row,previews))
+				row.add_child(button)
+			var samples := HBoxContainer.new()
+			sheet.body.add_child(samples)
+			for texture in [room.rug,room.bed]:
+				var art := TextureRect.new()
+				art.texture = texture
+				art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				sheet.slot(art,"Rug" if texture == room.rug else "Bed",samples)
+				art.custom_minimum_size.x = 126
+				previews.append(art)
+		"chores":
+			begin_sheet("Daily chores",190)
+			checklist = caption("")
+			update_panel()
+			choice("Clean room",select_care.bind("clean"))
+		"info":
+			begin_sheet("Buddy stats",258)
+			show_stats()
+			sheet.slide_in()
+			return
+		_:
+			return
+	present_sheet()
+
+func preview_colors(index: int, row: HBoxContainer, previews: Array) -> void:
+	for i in row.get_child_count():
+		Sheet.skin(row.get_child(i),Sheet.PRIMARY if i == index else Sheet.SECONDARY,i == index)
+	for art in previews:
+		art.modulate = TINTS[index]
+
 func open_settings() -> void:
 	if sheet or active_journal or active_play:
 		return
-	lock_room_focus()
-	sheet = Sheet.new()
-	add_child(sheet)
-	sheet.dismissed.connect(close_sheet)
-	sheet.heading.text = "Settings"
+	begin_sheet("Settings",212 if developer_clock else 158)
 	var row := HBoxContainer.new()
 	sheet.body.add_child(row)
 	sound_button.reparent(row,false)
 	var details := Sheet.button("Buddy stats",false)
 	details.pressed.connect(show_stats)
 	row.add_child(details)
+	details.visible = not state.life.is_egg()
 	if developer_clock:
 		var dev := HBoxContainer.new()
 		sheet.body.add_child(dev)
@@ -198,12 +325,8 @@ func open_settings() -> void:
 	panel_status.add_theme_color_override("font_color",Sheet.INK)
 	panel_status.add_theme_font_size_override("font_size",13)
 	sheet.body.add_child(panel_status)
-	var done := Sheet.button("Done",true)
-	done.pressed.connect(close_sheet)
-	sheet.actions.add_child(done)
 	update_panel()
-	layout_room()
-	sheet.slide_in()
+	present_sheet()
 
 func show_stats() -> void:
 	sound_button.reparent(pool,false)
@@ -250,6 +373,12 @@ func show_tab(index: int) -> void:
 	layout_room()
 
 func update_panel() -> void:
+	if is_instance_valid(checklist):
+		var items := []
+		for key in KEYS:
+			items.append("%s %s" % [NAMES[KEYS.find(key)],"✓" if state.chores[key] else "–"])
+		checklist.text = "   ".join(items) + "\nDish · Door · Bed · Mess"
+
 	if is_instance_valid(panel_status):
 		panel_status.text = save_label.text
 	for i in stat_labels.size():
@@ -261,6 +390,7 @@ func close_sheet() -> void:
 		if child.get_parent() != pool:
 			child.reparent(pool,false)
 	panel_status = null
+	checklist = null
 	stat_labels.clear()
 	stat_meters.clear()
 	remove_child(sheet)
@@ -286,6 +416,7 @@ func _ready() -> void:
 	room.size = Vector2(320, 320 * 280.0 / 336)
 	add_child(room)
 	room.exit_requested.connect(open_play)
+	room.interacted.connect(interact)
 	header = Panel.new()
 	header.add_theme_stylebox_override("panel", Sheet.patch(Sheet.FRAME))
 	add_child(header)
@@ -307,14 +438,13 @@ func _ready() -> void:
 		meter.size = Vector2(48,48)
 		add_child(meter)
 		bars[KEYS[i]] = meter
-		var b := Sheet.button(NAMES[i], true)
-		b.size = Vector2(82,48)
-		add_child(b)
-		if KEYS[i] == "play":
-			b.pressed.connect(open_play)
-		else:
-			b.pressed.connect(do_care.bind(KEYS[i]))
-		action_buttons[KEYS[i]] = b
+	chores_button = Sheet.button("Daily chores",true)
+	info_button = Sheet.button("Buddy stats",false)
+	for button in [chores_button,info_button]:
+		button.size = Vector2(170,48)
+		add_child(button)
+	chores_button.pressed.connect(interact.bind("chores"))
+	info_button.pressed.connect(interact.bind("info"))
 	journal_button = icon_button("Journal",preload("res://assets/ui/hud/journal.png"), open_journal)
 	settings = icon_button("Settings",preload("res://assets/ui/hud/settings.png"), open_settings)
 	hatch_button = Sheet.button("Hatch egg", true)
@@ -343,7 +473,7 @@ func _ready() -> void:
 			debug_buttons.append(b)
 	resized.connect(layout_room)
 	layout_room()
-	message_label.text = "Tap Hatch to meet your Buddy." if state.life.is_egg() else "Tap a chore to care for your Buddy."
+	message_label.text = "Tap Hatch to meet your Buddy." if state.life.is_egg() else "Tap your Buddy or an object in the room."
 	refresh()
 	save_game()
 
@@ -375,10 +505,10 @@ func refresh() -> void:
 	for i in range(5):
 		heart_icons[i].texture = preload("res://assets/ui/hud/trust_full.png") if i < hearts else preload("res://assets/ui/hud/trust_empty.png")
 	for key in KEYS:
+		bars[key].visible = not egg
 		bars[key].value = state.needs[key]
-		var idx := KEYS.find(key)
-		action_buttons[key].text = NAMES[idx] + (" +" if state.chores[key] else "")
-		action_buttons[key].disabled = egg
+	chores_button.visible = not egg
+	info_button.visible = not egg
 	var moods := ["Sulking", "Distant", "Grumpy", "Content", "Friendly", "Affectionate"]
 	mood_label.text = "Hatch to begin day 1." if egg else ("%s%s • %s" % [state.life.stage(state.day())," / Sleeping" if state.is_sleeping() else "",moods[hearts]])
 	# Keep species identifiable if the player gave it a nickname.
@@ -402,6 +532,8 @@ func refresh() -> void:
 	room.set_buddy(state.life.species,stage,state.life.variant)
 	room.bond_hearts = hearts
 	room.cleanliness = state.needs["clean"]
+	room.layout_targets()
+	room.queue_redraw()
 	room.set_night(state.is_sleeping())
 	update_panel()
 	if is_instance_valid(active_journal):
@@ -490,6 +622,7 @@ func open_play() -> void:
 
 func close_play() -> void:
 	if is_instance_valid(active_play):
+		leave_game_menu()
 		remove_child(active_play)
 		active_play.queue_free()
 		active_play = null

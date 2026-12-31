@@ -34,7 +34,8 @@ func run() -> void:
 	check(main.active_play == null, "window is inert")
 	await tap(center)
 	check(is_instance_valid(main.active_play) and not main.state.chores.play, "door opens selection without awarding care")
-	await tap(main.active_play.get_global_transform() * Vector2(180,585))
+	await create_timer(0.22).timeout
+	await tap(main.sheet.close_button.get_global_rect().get_center())
 	check(main.active_play == null, "back returns to room")
 	if DisplayServer.get_name() != "headless":
 		for down in [true, false]:
@@ -46,8 +47,8 @@ func run() -> void:
 			await process_frame
 		check(is_instance_valid(main.active_play), "touch emulation opens selection")
 		main.close_play()
-	await tap(main.action_buttons.play.get_global_rect().get_center())
-	check(is_instance_valid(main.active_play), "Play still opens selection")
+	await tap(room.door.get_global_rect().get_center())
+	check(is_instance_valid(main.active_play), "Door reopens selection")
 	main.close_play()
 	for hour in [21,22,0,5,6]:
 		main.state.clock_phase = hour * 3600

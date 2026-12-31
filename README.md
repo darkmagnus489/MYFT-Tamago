@@ -1,3 +1,9 @@
+# MYFT-Tamago v0.7.0 visual development · Phase 2
+
+Tap the dish to serve the existing meal, the bed to rest, and the door to choose a game. Only finishing a round earns Play credit. Tap a mess below 45 cleanliness or use Daily chores → Clean room at any time after hatching. Petting is visual feedback only. The upper shelves show bests and variants seen across the current Buddy and journal. The drawer previews rug and bedding colors without applying or saving them. Buddy stats shows needs and records. The book opens the journal and the gear opens settings.
+
+After Godot 4.7.2 import, run `godot --headless -s tests/test_interactions.gd -- --release-ui` for the room flows. For synthetic touch, omit `--headless` and add `--resolution 360x800` before `-s`. Repeat at 360x640, 320x568 and 480x640. The release notes below describe earlier milestones.
+
 # Bumble visual development · v0.7.0 candidate
 
 This branch previews Bumble Family Sprite Pack v2 on the stable v0.6.4 game. Release metadata stays at v0.6.4 until approval. Existing Honey, Snow and Cocoa IDs 0, 1 and 2 use Golden, White and Brown respectively. Small, Medium and Adult use Baby, Adolescent and Adult. Liger and Dino retain their existing art.
